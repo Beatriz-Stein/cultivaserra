@@ -1,0 +1,7 @@
+*.log
+.env
+.DS_Store
+
+cultivaserraapi/target/
+cultivaserraapp/node_modules/
+cultivaserraapp/dist/

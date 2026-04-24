@@ -1,0 +1,51 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cultivaserra-mysql
+    environment:
+      MYSQL_DATABASE: cultivaserradb
+      MYSQL_USER: cultivaserra
+      MYSQL_PASSWORD: cultivaserra123
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - cultivaserra_mysql_data:/var/lib/mysql
+
+  cultivaserraapi:
+    build:
+      context: ./cultivaserraapi
+      dockerfile: Dockerfile
+    container_name: cultivaserra-api
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:mysql://mysql:3306/cultivaserradb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: cultivaserra
+      DB_PASSWORD: cultivaserra123
+      APP_JWT_SECRET: alterar-esta-chave-secreta-em-producao
+      APP_JWT_EXPIRATION_MS: 86400000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  cultivaserraapp:
+    build:
+      context: ./cultivaserraapp
+      dockerfile: Dockerfile
+    container_name: cultivaserra-app
+    environment:
+      VITE_API_URL: http://localhost:8080/api
+    depends_on:
+      - cultivaserraapi
+    ports:
+      - "5173:5173"
+
+volumes:
+  cultivaserra_mysql_data:

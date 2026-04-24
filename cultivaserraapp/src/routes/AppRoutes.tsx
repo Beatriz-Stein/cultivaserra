@@ -1,0 +1,42 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { DashboardLayout } from "../layouts/DashboardLayout";
+import { ProtectedRoute } from "./ProtectedRoute";
+import { LoginPage } from "../pages/LoginPage";
+import { RegisterPage } from "../pages/RegisterPage";
+import { DashboardPage } from "../pages/DashboardPage";
+import { PropriedadesPage } from "../pages/PropriedadesPage";
+import { PropriedadeFormPage } from "../pages/PropriedadeFormPage";
+import { TalhoesPage } from "../pages/TalhoesPage";
+import { TalhaoFormPage } from "../pages/TalhaoFormPage";
+import { AnalisesSoloPage } from "../pages/AnalisesSoloPage";
+import { AnaliseSoloFormPage } from "../pages/AnaliseSoloFormPage";
+import { CulturasPage } from "../pages/CulturasPage";
+import { PlantiosPage } from "../pages/PlantiosPage";
+import { RecomendacoesPage } from "../pages/RecomendacoesPage";
+import { ResultadoRecomendacaoPage } from "../pages/ResultadoRecomendacaoPage";
+
+export function AppRoutes() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/registrar" element={<RegisterPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/propriedades" element={<PropriedadesPage />} />
+            <Route path="/propriedades/nova" element={<PropriedadeFormPage />} />
+            <Route path="/propriedades/:propriedadeId/talhoes" element={<TalhoesPage />} />
+            <Route path="/propriedades/:propriedadeId/talhoes/novo" element={<TalhaoFormPage />} />
+            <Route path="/talhoes/:talhaoId/analises-solo" element={<AnalisesSoloPage />} />
+            <Route path="/talhoes/:talhaoId/analises-solo/nova" element={<AnaliseSoloFormPage />} />
+            <Route path="/culturas" element={<CulturasPage />} />
+            <Route path="/plantios" element={<PlantiosPage />} />
+            <Route path="/recomendacoes" element={<RecomendacoesPage />} />
+            <Route path="/recomendacoes/nova" element={<ResultadoRecomendacaoPage />} />
+          </Route>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
