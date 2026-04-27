@@ -1,3 +1,4 @@
 {
-    "codex.model": "gpt-4o"
+    "codex.model": "gpt-4o",
+    "java.configuration.updateBuildConfiguration": "automatic"
 }

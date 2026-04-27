@@ -3,6 +3,8 @@ export interface Propriedade {
   usuarioId: number;
   municipioId: number;
   municipioNome: string;
+  regiaoAgricolaId?: number;
+  regiaoAgricolaNome?: string;
   nome: string;
   localizacao?: string;
   areaTotal?: number;
@@ -38,17 +40,49 @@ export interface AnaliseSolo {
   dataAnalise: string;
   ph?: number;
   materiaOrganica?: number;
-  nitrogenio?: number;
   fosforo?: number;
   potassio?: number;
   calcio?: number;
   magnesio?: number;
   enxofre?: number;
   aluminio?: number;
-  saturacaoBases?: number;
+  hAl?: number;
+  sodio?: number;
+  pRem?: number;
+  ctcTotal?: number;
+  ctcEfetiva?: number;
   textura?: string;
+  profundidade?: string;
   observacoes?: string;
   arquivoLaudo?: string;
+}
+
+export interface FertilidadeSoloResponse {
+  analiseSoloId: number;
+  talhaoId: number;
+  dataAnalise: string;
+  somaBases: number;
+  ctcTotal: number;
+  ctcEfetiva: number;
+  saturacaoBases: number;
+  saturacaoAluminio: number;
+  indiceFertilidade: number;
+  classificacaoPh: string;
+  classificacaoMateriaOrganica: string;
+  classificacaoFosforo: string;
+  classificacaoPotassio: string;
+  classificacaoCalcio: string;
+  classificacaoMagnesio: string;
+  classificacaoAluminio: string;
+  classificacaoSaturacaoBases: string;
+  classificacaoSaturacaoAluminio: string;
+  classificacaoIndiceFertilidade: string;
+  recomendacaoCalagem: string;
+  recomendacaoGessagem: string;
+  recomendacaoFosforo: string;
+  recomendacaoPotassio: string;
+  recomendacaoMateriaOrganica: string;
+  diagnosticoGeral: string;
 }
 
 export interface Cultura {
@@ -80,4 +114,75 @@ export interface RecomendacaoResultado {
   objetivo: string | null;
   dataGeracao: string;
   cenarios: RecomendacaoCenario[];
+}
+
+export interface RegiaoAgricola {
+  id: number;
+  nome: string;
+  estado: string;
+  descricao?: string;
+  caracteristicas?: string;
+  culturasRecomendadas?: string;
+  ativo: boolean;
+  dataCriacao: string;
+  dataAtualizacao: string;
+}
+
+export interface TalhaoResumo {
+  id: number;
+  nome: string;
+  area?: number;
+  tipoSoloId?: number;
+  tipoSoloNome?: string;
+  tipoIrrigacaoId?: number;
+  tipoIrrigacaoNome?: string;
+  culturaAtual?: string;
+  observacoes?: string;
+}
+
+export interface PropriedadeComTalhoes extends Propriedade {
+  talhoes: TalhaoResumo[];
+}
+
+export interface Municipio {
+  id: number;
+  nome: string;
+  estado: string;
+  codigoIbge?: string;
+  altitudeMedia?: number;
+  regiaoAgricolaId?: number;
+  regiaoAgricolaNome?: string;
+  ativo: boolean;
+}
+
+export interface RecomendacaoAgricolaRequest {
+  municipioId?: number;
+  regiaoAgricolaId?: number;
+  tipoSolo?: string;
+  ph?: number;
+  aluminio?: number;
+  calcio?: number;
+  magnesio?: number;
+  potassio?: number;
+  fosforo?: number;
+  materiaOrganica?: number;
+  saturacaoBases?: number;
+  saturacaoAluminio?: number;
+  ctc?: number;
+  altitude?: number;
+  culturaPretendida?: string;
+  analiseSoloId?: number;
+}
+
+export interface RecomendacaoAgricolaResponse {
+  regiaoAgricolaId: number;
+  regiaoAgricolaNome: string;
+  culturasRecomendadas: string[];
+  culturasComAtencao: string[];
+  culturasNaoRecomendadas: string[];
+  justificativaTecnica: string;
+  observacoesFertilidade: string[];
+  necessidadeCalagem: boolean;
+  atencaoAluminio: boolean;
+  recomendacaoTextual: string;
 }

@@ -1,6 +1,7 @@
 package br.com.cultivaserra.controller;
 
 import br.com.cultivaserra.dto.PropriedadeRequest;
+import br.com.cultivaserra.dto.PropriedadeComTalhoesResponseDTO;
 import br.com.cultivaserra.dto.PropriedadeResponse;
 import br.com.cultivaserra.service.PropriedadeService;
 import jakarta.validation.Valid;
@@ -33,6 +34,11 @@ public class PropriedadeController {
     @GetMapping
     public List<PropriedadeResponse> listar() {
         return propriedadeService.listar();
+    }
+
+    @GetMapping("/minhas-com-talhoes")
+    public List<PropriedadeComTalhoesResponseDTO> listarMinhasComTalhoes() {
+        return propriedadeService.listarMinhasComTalhoes();
     }
 
     @GetMapping("/{id}")

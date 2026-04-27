@@ -3,6 +3,7 @@ import { DashboardLayout } from "../layouts/DashboardLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
+import { LandingPage } from "../pages/LandingPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { PropriedadesPage } from "../pages/PropriedadesPage";
 import { PropriedadeFormPage } from "../pages/PropriedadeFormPage";
@@ -19,17 +20,22 @@ export function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/landing" element={<LandingPage />} />
+        <Route path="/sobre" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registrar" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/propriedades" element={<PropriedadesPage />} />
             <Route path="/propriedades/nova" element={<PropriedadeFormPage />} />
             <Route path="/propriedades/:propriedadeId/talhoes" element={<TalhoesPage />} />
             <Route path="/propriedades/:propriedadeId/talhoes/novo" element={<TalhaoFormPage />} />
+            <Route path="/talhoes/:talhaoId/editar" element={<TalhaoFormPage />} />
             <Route path="/talhoes/:talhaoId/analises-solo" element={<AnalisesSoloPage />} />
             <Route path="/talhoes/:talhaoId/analises-solo/nova" element={<AnaliseSoloFormPage />} />
+            <Route path="/analises-solo/:analiseSoloId/editar" element={<AnaliseSoloFormPage />} />
             <Route path="/culturas" element={<CulturasPage />} />
             <Route path="/plantios" element={<PlantiosPage />} />
             <Route path="/recomendacoes" element={<RecomendacoesPage />} />

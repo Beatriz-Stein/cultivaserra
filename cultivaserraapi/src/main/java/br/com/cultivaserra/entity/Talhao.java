@@ -1,7 +1,11 @@
 package br.com.cultivaserra.entity;
 
+import br.com.cultivaserra.enums.ExposicaoSolarEnum;
+import br.com.cultivaserra.enums.RiscoDeErosaoEnum;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -54,10 +58,12 @@ public class Talhao extends BaseTimeEntity {
     private BigDecimal declividade;
 
     @Column(length = 120)
-    private String exposicaoSolar;
+    @Enumerated(EnumType.STRING)
+    private ExposicaoSolarEnum exposicaoSolar;
 
     @Column(length = 120)
-    private String riscoErosao;
+    @Enumerated(EnumType.STRING)
+    private RiscoDeErosaoEnum riscoErosao;
 
     @Column(columnDefinition = "TEXT")
     private String observacoes;

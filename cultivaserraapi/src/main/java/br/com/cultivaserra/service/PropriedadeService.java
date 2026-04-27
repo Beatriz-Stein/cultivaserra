@@ -1,15 +1,22 @@
 package br.com.cultivaserra.service;
 
 import br.com.cultivaserra.dto.PropriedadeRequest;
+import br.com.cultivaserra.dto.PropriedadeComTalhoesResponseDTO;
 import br.com.cultivaserra.dto.PropriedadeResponse;
+import br.com.cultivaserra.dto.TalhaoResumoResponseDTO;
 import br.com.cultivaserra.entity.Municipio;
 import br.com.cultivaserra.entity.Propriedade;
+import br.com.cultivaserra.entity.RegiaoAgricola;
+import br.com.cultivaserra.entity.Talhao;
 import br.com.cultivaserra.entity.Usuario;
 import br.com.cultivaserra.exception.RecursoNaoEncontradoException;
 import br.com.cultivaserra.repository.MunicipioRepository;
 import br.com.cultivaserra.repository.PropriedadeRepository;
+import br.com.cultivaserra.repository.TalhaoRepository;
 import jakarta.transaction.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,7 +28,9 @@ public class PropriedadeService {
 
     private final PropriedadeRepository propriedadeRepository;
     private final MunicipioRepository municipioRepository;
+    private final TalhaoRepository talhaoRepository;
     private final UsuarioService usuarioService;
+    private final MunicipioRegiaoAgricolaService municipioRegiaoAgricolaService;
 
     @Transactional
     public PropriedadeResponse criar(PropriedadeRequest request) {
@@ -50,6 +59,24 @@ public class PropriedadeService {
         return propriedadeRepository.findByUsuarioId(usuarioService.getUsuarioAutenticado().getId())
                 .stream()
                 .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public List<PropriedadeComTalhoesResponseDTO> listarMinhasComTalhoes() {
+        Long usuarioId = usuarioService.getUsuarioAutenticado().getId();
+        List<Propriedade> propriedades = propriedadeRepository.findByUsuarioId(usuarioId);
+        List<Long> propriedadeIds = propriedades.stream().map(Propriedade::getId).toList();
+        Map<Long, List<Talhao>> talhoesPorPropriedade = propriedadeIds.isEmpty()
+                ? Map.of()
+                : talhaoRepository.findByPropriedadeIdIn(propriedadeIds)
+                        .stream()
+                        .collect(Collectors.groupingBy(talhao -> talhao.getPropriedade().getId()));
+
+        return propriedades.stream()
+                .map(propriedade -> toResponseComTalhoes(
+                        propriedade,
+                        talhoesPorPropriedade.getOrDefault(propriedade.getId(), List.of())))
                 .toList();
     }
 
@@ -87,11 +114,14 @@ public class PropriedadeService {
     }
 
     public PropriedadeResponse toResponse(Propriedade propriedade) {
+        RegiaoAgricola regiaoAgricola = municipioRegiaoAgricolaService.obterRegiaoAtivaDoMunicipio(propriedade.getMunicipio().getId());
         return new PropriedadeResponse(
                 propriedade.getId(),
                 propriedade.getUsuario().getId(),
                 propriedade.getMunicipio().getId(),
                 propriedade.getMunicipio().getNome(),
+                regiaoAgricola.getId(),
+                regiaoAgricola.getNome(),
                 propriedade.getNome(),
                 propriedade.getLocalizacao(),
                 propriedade.getAreaTotal(),
@@ -101,6 +131,40 @@ public class PropriedadeService {
                 propriedade.getObservacoes(),
                 propriedade.getDataCriacao(),
                 propriedade.getDataAtualizacao()
+        );
+    }
+
+    private PropriedadeComTalhoesResponseDTO toResponseComTalhoes(Propriedade propriedade, List<Talhao> talhoes) {
+        RegiaoAgricola regiaoAgricola = municipioRegiaoAgricolaService.obterRegiaoAtivaDoMunicipio(propriedade.getMunicipio().getId());
+        return new PropriedadeComTalhoesResponseDTO(
+                propriedade.getId(),
+                propriedade.getUsuario().getId(),
+                propriedade.getMunicipio().getId(),
+                propriedade.getMunicipio().getNome(),
+                regiaoAgricola.getId(),
+                regiaoAgricola.getNome(),
+                propriedade.getNome(),
+                propriedade.getLocalizacao(),
+                propriedade.getAreaTotal(),
+                propriedade.getAreaCultivavel(),
+                propriedade.getAltitude(),
+                propriedade.getDeclividade(),
+                propriedade.getObservacoes(),
+                talhoes.stream().map(this::toTalhaoResumo).toList()
+        );
+    }
+
+    private TalhaoResumoResponseDTO toTalhaoResumo(Talhao talhao) {
+        return new TalhaoResumoResponseDTO(
+                talhao.getId(),
+                talhao.getNome(),
+                talhao.getArea(),
+                talhao.getTipoSolo() != null ? talhao.getTipoSolo().getId() : null,
+                talhao.getTipoSolo() != null ? talhao.getTipoSolo().getNome() : null,
+                talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getId() : null,
+                talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getNome() : null,
+                null,
+                talhao.getObservacoes()
         );
     }
 }

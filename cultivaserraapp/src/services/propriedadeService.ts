@@ -1,9 +1,13 @@
 import { api } from "./api";
-import type { Propriedade } from "../types/domain";
+import type { Propriedade, PropriedadeComTalhoes } from "../types/domain";
 
 export const propriedadeService = {
   async listar() {
     const { data } = await api.get<Propriedade[]>("/propriedades");
+    return data;
+  },
+  async listarMinhasComTalhoes() {
+    const { data } = await api.get<PropriedadeComTalhoes[]>("/propriedades/minhas-com-talhoes");
     return data;
   },
   async buscar(id: number) {

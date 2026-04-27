@@ -1,5 +1,7 @@
 package br.com.cultivaserra.dto;
 
+import br.com.cultivaserra.enums.ExposicaoSolarEnum;
+import br.com.cultivaserra.enums.RiscoDeErosaoEnum;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -11,8 +13,8 @@ public record TalhaoRequest(
         Long tipoIrrigacaoId,
         BigDecimal altitude,
         BigDecimal declividade,
-        String exposicaoSolar,
-        String riscoErosao,
+        ExposicaoSolarEnum exposicaoSolar,
+        RiscoDeErosaoEnum riscoErosao,
         String observacoes
 ) {
 }

@@ -19,7 +19,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Entity
 @Table(name = "regioes_agricolas")
-public class RegiaoAgricola {
+public class RegiaoAgricola extends BaseTimeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,4 +33,13 @@ public class RegiaoAgricola {
 
     @Column(columnDefinition = "TEXT")
     private String descricao;
+
+    @Column(columnDefinition = "TEXT")
+    private String caracteristicas;
+
+    @Column(name = "culturas_recomendadas", columnDefinition = "TEXT")
+    private String culturasRecomendadas;
+
+    @Column(nullable = false)
+    private Boolean ativo;
 }

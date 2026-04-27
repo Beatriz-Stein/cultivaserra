@@ -90,8 +90,8 @@ public class TalhaoService {
                 talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getNome() : null,
                 talhao.getAltitude(),
                 talhao.getDeclividade(),
-                talhao.getExposicaoSolar(),
-                talhao.getRiscoErosao(),
+                talhao.getExposicaoSolar() != null ? talhao.getExposicaoSolar().name() : null,
+                talhao.getRiscoErosao() != null ? talhao.getRiscoErosao().name() : null,
                 talhao.getObservacoes(),
                 talhao.getDataCriacao(),
                 talhao.getDataAtualizacao()

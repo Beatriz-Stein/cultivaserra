@@ -12,6 +12,11 @@ body {
   min-width: 320px;
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 140px;
+}
+
 * {
   box-sizing: border-box;
 }

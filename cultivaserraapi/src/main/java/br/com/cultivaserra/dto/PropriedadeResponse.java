@@ -8,6 +8,8 @@ public record PropriedadeResponse(
         Long usuarioId,
         Long municipioId,
         String municipioNome,
+        Long regiaoAgricolaId,
+        String regiaoAgricolaNome,
         String nome,
         String localizacao,
         BigDecimal areaTotal,

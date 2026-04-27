@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,5 +30,15 @@ public class AnaliseSoloController {
     @GetMapping("/api/talhoes/{talhaoId}/analises-solo")
     public List<AnaliseSoloResponse> listar(@PathVariable Long talhaoId) {
         return analiseSoloService.listar(talhaoId);
+    }
+
+    @GetMapping("/api/analises-solo/{id}")
+    public AnaliseSoloResponse buscarPorId(@PathVariable Long id) {
+        return analiseSoloService.buscarPorId(id);
+    }
+
+    @PutMapping("/api/analises-solo/{id}")
+    public AnaliseSoloResponse atualizar(@PathVariable Long id, @Valid @RequestBody AnaliseSoloRequest request) {
+        return analiseSoloService.atualizar(id, request);
     }
 }

@@ -1,0 +1,49 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+
+logging:
+  level:
+    root: INFO
+    br.com.unifoco.multibaseapi: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    org.springdoc: WARN
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET}
+  api-url: ${API_URL}
+  front-url: ${FRONT_URL}
+  cors:
+    frontend-origin: ${FRONTEND_ORIGIN}
+  professor:
+    confirmacao:
+      cleanup:
+        enabled: ${PROFESSOR_CONFIRMACAO_CLEANUP_ENABLED:true}
+        cron: ${PROFESSOR_CONFIRMACAO_CLEANUP_CRON:0 0 2 * * *}
+        expiration-days: ${PROFESSOR_CONFIRMACAO_EXPIRATION_DAYS:5}
+
+gmail:
+  oauth2:
+    enabled: ${GMAIL_OAUTH2_ENABLED:false}
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    sender-email: ${GMAIL_SENDER_EMAIL:}
+    interactive-auth-enabled: ${GMAIL_INTERACTIVE_AUTH_ENABLED:false}
+    token-store-dir: ${GMAIL_TOKEN_STORE_DIR:/opt/multibaseapi/tokens}
+    local-receiver-port: ${GMAIL_LOCAL_RECEIVER_PORT:8888}
+    redirect-uri: ${GMAIL_REDIRECT_URI:}

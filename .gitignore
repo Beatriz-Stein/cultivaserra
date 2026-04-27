@@ -1,7 +1,9 @@
 *.log
 .env
+.env.*
 .DS_Store
 
 cultivaserraapi/target/
+cultivaserraapi/.env*
 cultivaserraapp/node_modules/
 cultivaserraapp/dist/

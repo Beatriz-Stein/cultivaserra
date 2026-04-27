@@ -21,7 +21,7 @@ cultivaserraproject/
 
 ## Como subir com Docker Compose
 
-1. Entre na pasta `cultivaserraproject`.
+1. Entre na pasta `cultivaserra`.
 2. Ajuste as variáveis com base no arquivo `.env.example`, se necessário.
 3. Execute:
 
