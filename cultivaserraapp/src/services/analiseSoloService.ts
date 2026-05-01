@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { AnaliseSolo, FertilidadeSoloResponse } from "../types/domain";
+import type { AnaliseSolo, AnaliseSoloImportacaoResponse, FertilidadeSoloResponse } from "../types/domain";
 
 export const analiseSoloService = {
   async listar(talhaoId: number) {
@@ -16,6 +16,21 @@ export const analiseSoloService = {
   },
   async atualizar(id: number, payload: Record<string, unknown>) {
     const { data } = await api.put<AnaliseSolo>(`/analises-solo/${id}`, payload);
+    return data;
+  },
+  async importar(propriedadeId: number, talhaoId: number, arquivo: File) {
+    const formData = new FormData();
+    formData.append("arquivo", arquivo);
+
+    const { data } = await api.post<AnaliseSoloImportacaoResponse>(
+      `/propriedades/${propriedadeId}/talhoes/${talhaoId}/analises/importar`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      },
+    );
     return data;
   },
   async buscarFertilidadeSolo(analiseSoloId: number) {

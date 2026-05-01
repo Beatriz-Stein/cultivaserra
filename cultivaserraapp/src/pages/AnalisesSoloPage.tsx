@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FertilidadeSoloCard } from "../components/FertilidadeSoloCard";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { analiseSoloService } from "../services/analiseSoloService";
-import type { AnaliseSolo, FertilidadeSoloResponse } from "../types/domain";
+import type { AnaliseSolo } from "../types/domain";
 
 type SituacaoIndice = "bom" | "atencao" | "ruim" | "neutro";
 
@@ -39,14 +37,9 @@ const camposAnalise: CampoAnalise[] = [
 export function AnalisesSoloPage() {
   const navigate = useNavigate();
   const { talhaoId } = useParams();
-  const [searchParams] = useSearchParams();
   const [items, setItems] = useState<AnaliseSolo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const [fertilidade, setFertilidade] = useState<FertilidadeSoloResponse | null>(null);
-  const [analiseSelecionadaId, setAnaliseSelecionadaId] = useState<number | null>(null);
-  const [carregandoFertilidade, setCarregandoFertilidade] = useState<number | null>(null);
-  const [erroFertilidade, setErroFertilidade] = useState<string | null>(null);
 
   useEffect(() => {
     if (!talhaoId) return;
@@ -64,33 +57,6 @@ export function AnalisesSoloPage() {
       })
       .finally(() => setCarregando(false));
   }, [talhaoId]);
-
-  useEffect(() => {
-    if (searchParams.get("fertilidade") !== "1" || items.length === 0 || analiseSelecionadaId) return;
-    void verFertilidade(items[0].id);
-  }, [items, searchParams, analiseSelecionadaId]);
-
-  async function verFertilidade(analiseId: number) {
-    if (analiseSelecionadaId === analiseId && fertilidade) {
-      setAnaliseSelecionadaId(null);
-      setFertilidade(null);
-      setErroFertilidade(null);
-      return;
-    }
-
-    setAnaliseSelecionadaId(analiseId);
-    setCarregandoFertilidade(analiseId);
-    setErroFertilidade(null);
-    try {
-      const data = await analiseSoloService.buscarFertilidadeSolo(analiseId);
-      setFertilidade(data);
-    } catch (error) {
-      setFertilidade(null);
-      setErroFertilidade(obterMensagemErro(error));
-    } finally {
-      setCarregandoFertilidade(null);
-    }
-  }
 
   return (
     <div>
@@ -121,14 +87,9 @@ export function AnalisesSoloPage() {
                 <p className="text-sm text-mata/70">Indicadores laboratoriais registrados para o talhão.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
-                  className="w-fit rounded-full border border-folha px-5 py-3 text-sm font-semibold text-folha transition hover:bg-folha hover:text-white disabled:cursor-wait disabled:opacity-70"
-                  disabled={carregandoFertilidade === item.id}
-                  type="button"
-                  onClick={() => void verFertilidade(item.id)}
-                >
-                  {carregandoFertilidade === item.id ? "Calculando..." : "Ver fertilidade"}
-                </button>
+                <Link className="rounded-full bg-folha px-5 py-3 text-sm font-semibold text-white" to={`/analises-solo/${item.id}/fertilidade`}>
+                  Ver fertilidade
+                </Link>
                 <Link className="rounded-full bg-mata px-5 py-3 text-sm font-semibold text-white" to={`/analises-solo/${item.id}/editar`}>
                   Editar
                 </Link>
@@ -141,10 +102,6 @@ export function AnalisesSoloPage() {
               ))}
             </div>
 
-            {analiseSelecionadaId === item.id && erroFertilidade && (
-              <div className="mt-4 rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">{erroFertilidade}</div>
-            )}
-            {analiseSelecionadaId === item.id && fertilidade && <FertilidadeSoloCard fertilidade={fertilidade} />}
           </div>
         ))}
       </div>
@@ -247,16 +204,4 @@ function formatarValor(valor: AnaliseSolo[keyof AnaliseSolo]) {
 function formatarData(data: string) {
   if (!data) return "-";
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${data}T00:00:00`));
-}
-
-function obterMensagemErro(error: unknown) {
-  if (axios.isAxiosError(error)) {
-    if (error.response?.status === 404) {
-      return "Análise de solo não encontrada.";
-    }
-    if (error.response?.status === 400) {
-      return "A análise de solo possui dados insuficientes para calcular a fertilidade.";
-    }
-  }
-  return "Não foi possível calcular a fertilidade do solo.";
 }

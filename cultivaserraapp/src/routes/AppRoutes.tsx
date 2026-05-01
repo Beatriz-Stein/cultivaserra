@@ -11,6 +11,7 @@ import { TalhoesPage } from "../pages/TalhoesPage";
 import { TalhaoFormPage } from "../pages/TalhaoFormPage";
 import { AnalisesSoloPage } from "../pages/AnalisesSoloPage";
 import { AnaliseSoloFormPage } from "../pages/AnaliseSoloFormPage";
+import { FertilidadeSoloPage } from "../pages/FertilidadeSoloPage";
 import { CulturasPage } from "../pages/CulturasPage";
 import { PlantiosPage } from "../pages/PlantiosPage";
 import { RecomendacoesPage } from "../pages/RecomendacoesPage";
@@ -34,8 +35,10 @@ export function AppRoutes() {
             <Route path="/propriedades/:propriedadeId/talhoes/novo" element={<TalhaoFormPage />} />
             <Route path="/talhoes/:talhaoId/editar" element={<TalhaoFormPage />} />
             <Route path="/talhoes/:talhaoId/analises-solo" element={<AnalisesSoloPage />} />
+            <Route path="/talhoes/:talhaoId/fertilidade" element={<FertilidadeSoloPage />} />
             <Route path="/talhoes/:talhaoId/analises-solo/nova" element={<AnaliseSoloFormPage />} />
             <Route path="/analises-solo/:analiseSoloId/editar" element={<AnaliseSoloFormPage />} />
+            <Route path="/analises-solo/:analiseSoloId/fertilidade" element={<FertilidadeSoloPage />} />
             <Route path="/culturas" element={<CulturasPage />} />
             <Route path="/plantios" element={<PlantiosPage />} />
             <Route path="/recomendacoes" element={<RecomendacoesPage />} />

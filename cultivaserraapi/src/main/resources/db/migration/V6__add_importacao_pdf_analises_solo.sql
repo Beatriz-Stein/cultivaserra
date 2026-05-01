@@ -1,0 +1,15 @@
+ALTER TABLE analises_solo
+    ADD COLUMN registro VARCHAR(80) NULL AFTER data_analise,
+    ADD COLUMN cliente VARCHAR(150) NULL AFTER registro,
+    ADD COLUMN propriedade VARCHAR(150) NULL AFTER cliente,
+    ADD COLUMN municipio VARCHAR(120) NULL AFTER propriedade,
+    ADD COLUMN valor DECIMAL(12,2) NULL AFTER municipio,
+    ADD COLUMN referencia_laboratorio VARCHAR(80) NULL AFTER valor,
+    ADD COLUMN referencia_cliente VARCHAR(120) NULL AFTER referencia_laboratorio,
+    ADD COLUMN soma_bases DECIMAL(10,2) NULL AFTER ctc_efetiva,
+    ADD COLUMN saturacao_bases DECIMAL(10,2) NULL AFTER soma_bases,
+    ADD COLUMN saturacao_aluminio DECIMAL(10,2) NULL AFTER saturacao_bases,
+    ADD COLUMN arquivo_pdf_caminho VARCHAR(500) NULL AFTER arquivo_laudo,
+    ADD COLUMN arquivo_pdf_nome_original VARCHAR(255) NULL AFTER arquivo_pdf_caminho,
+    ADD COLUMN arquivo_pdf_nome_salvo VARCHAR(255) NULL AFTER arquivo_pdf_nome_original,
+    ADD COLUMN data_importacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER arquivo_pdf_nome_salvo;

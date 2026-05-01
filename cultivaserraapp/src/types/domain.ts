@@ -57,6 +57,12 @@ export interface AnaliseSolo {
   arquivoLaudo?: string;
 }
 
+export interface AnaliseSoloImportacaoResponse {
+  mensagem: string;
+  analiseId: number;
+  arquivo: string;
+}
+
 export interface FertilidadeSoloResponse {
   analiseSoloId: number;
   talhaoId: number;

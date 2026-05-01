@@ -3,6 +3,7 @@ package br.com.cultivaserra.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -34,6 +35,27 @@ public class AnaliseSolo {
 
     @Column(name = "data_analise", nullable = false)
     private LocalDate dataAnalise;
+
+    @Column(length = 80)
+    private String registro;
+
+    @Column(length = 150)
+    private String cliente;
+
+    @Column(length = 150)
+    private String propriedade;
+
+    @Column(length = 120)
+    private String municipio;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal valor;
+
+    @Column(name = "referencia_laboratorio", length = 80)
+    private String referenciaLaboratorio;
+
+    @Column(name = "referencia_cliente", length = 120)
+    private String referenciaCliente;
 
     // ===== QUÍMICA BÁSICA =====
     @Column(precision = 10, scale = 2)
@@ -79,6 +101,15 @@ public class AnaliseSolo {
     @Column(name = "ctc_efetiva", precision = 10, scale = 2)
     private BigDecimal ctcEfetiva;
 
+    @Column(name = "soma_bases", precision = 10, scale = 2)
+    private BigDecimal somaBases;
+
+    @Column(name = "saturacao_bases", precision = 10, scale = 2)
+    private BigDecimal saturacaoBases;
+
+    @Column(name = "saturacao_aluminio", precision = 10, scale = 2)
+    private BigDecimal saturacaoAluminio;
+
     // ===== CLASSIFICAÇÃO =====
     @Column(length = 120)
     private String textura;
@@ -92,4 +123,16 @@ public class AnaliseSolo {
 
     @Column(name = "arquivo_laudo", length = 255)
     private String arquivoLaudo;
+
+    @Column(name = "arquivo_pdf_caminho", length = 500)
+    private String arquivoPdfCaminho;
+
+    @Column(name = "arquivo_pdf_nome_original", length = 255)
+    private String arquivoPdfNomeOriginal;
+
+    @Column(name = "arquivo_pdf_nome_salvo", length = 255)
+    private String arquivoPdfNomeSalvo;
+
+    @Column(name = "data_importacao", nullable = false)
+    private LocalDateTime dataImportacao;
 }

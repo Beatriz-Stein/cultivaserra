@@ -9,6 +9,7 @@ import br.com.cultivaserra.repository.AnaliseSoloRepository;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,7 @@ public class AnaliseSoloService {
                 .profundidade(request.profundidade())
                 .observacoes(request.observacoes())
                 .arquivoLaudo(request.arquivoLaudo())
+                .dataImportacao(LocalDateTime.now())
                 .build();
         analise.setCtcTotal(arredondar(fertilidadeSoloService.calcularCtcTotal(analise)));
         analise.setCtcEfetiva(arredondar(fertilidadeSoloService.calcularCtcEfetiva(analise)));
