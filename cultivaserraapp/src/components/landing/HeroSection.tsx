@@ -1,61 +1,169 @@
 import { Link } from "react-router-dom";
-import { LandingIcon, type IconName } from "./LandingIcons";
+import fotoCampo from "../../images/agronomo_02.jpg";
 
-const heroMetrics: Array<[string, IconName]> = [
-  ["Rotacao", "leaf"],
-  ["Solo", "soil"],
-  ["Safra", "calendar"],
-  ["Producao", "chart"],
+const titulo = "font-['Fraunces']";
+const texto = "font-['Bricolage_Grotesque']";
+const anotacao = "font-['Caveat']";
+
+const passos = [
+  { numero: "01", titulo: "Cadastre a propriedade", texto: "Informe o município e divida a área em talhões." },
+  { numero: "02", titulo: "Envie o laudo de solo", texto: "O PDF do laboratório vira dados, sem digitar." },
+  { numero: "03", titulo: "Acompanhe o plantio", texto: "Veja a fertilidade e a rotação sugerida." },
 ];
+
+const fichaCampos: Array<[string, string]> = [
+  ["Cultura atual", "Tomate"],
+  ["Altitude", "850 m"],
+  ["Declividade", "18%"],
+  ["pH do solo", "5,1"],
+];
+
+// Forma base de uma curva de nível; repetida em escalas diferentes forma o "mapa topográfico"
+const curvaBase =
+  "M0,-100 C60,-104 112,-58 106,2 C100,62 48,98 -6,100 C-72,104 -112,48 -100,-6 C-92,-62 -56,-97 0,-100Z";
+const escalasCurvas = [0.35, 0.6, 0.85, 1.1, 1.35, 1.6, 1.9, 2.2, 2.5];
+
+function FundoSerra() {
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      {/* Curvas de nível */}
+      <svg className="absolute -right-40 -top-24 h-[720px] w-[720px] text-mata opacity-[0.09]" viewBox="-300 -300 600 600">
+        {escalasCurvas.map((escala) => (
+          <path
+            key={escala}
+            d={curvaBase}
+            transform={`scale(${escala}) rotate(${escala * 12})`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+
+      {/* Serra, encosta com fileiras de café */}
+      <svg className="absolute inset-x-0 bottom-0 h-[260px] w-full sm:h-[320px]" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice">
+        <path
+          className="fill-mata/[0.06]"
+          d="M0 170 120 110 210 140 330 70 450 130 560 90 690 150 820 60 960 120 1080 80 1210 140 1330 100 1440 130V320H0Z"
+        />
+        <path className="fill-mata/[0.08]" d="M0 230 160 170 300 205 470 150 640 210 800 165 980 220 1150 170 1300 210 1440 185V320H0Z" />
+        <path className="fill-folha/[0.12]" d="M0 270C240 220 480 215 720 245S1200 280 1440 240V320H0Z" />
+        <g className="stroke-mata/[0.14]" fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray="1 9">
+          {[0, 1, 2, 3, 4].map((linha) => (
+            <path key={linha} d={`M-20 ${282 + linha * 9}C260 ${236 + linha * 9} 500 ${231 + linha * 9} 740 ${259 + linha * 9}S1210 ${292 + linha * 9} 1460 ${252 + linha * 9}`} />
+          ))}
+        </g>
+      </svg>
+    </div>
+  );
+}
 
 export function HeroSection() {
   return (
-    <section id="inicio" className="overflow-hidden bg-serra">
-      <div className="mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_0.9fr] lg:px-6">
+    <section id="inicio" className={`relative overflow-hidden bg-neblina ${texto}`}>
+      <FundoSerra />
+
+      <div className="relative mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-14 px-4 pb-40 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:px-6">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-terra">Gestao agricola digital</p>
-          <h1 className="mt-5 font-display text-5xl text-mata md:text-7xl">CultivaSerra</h1>
-          <p className="mt-5 max-w-2xl text-2xl leading-9 text-mata">
-            Tecnologia para planejar o plantio, acompanhar a rotatividade das culturas e fortalecer a sustentabilidade do solo.
+          <p className={`${anotacao} -rotate-2 text-2xl text-terra`}>feito para quem planta na serra capixaba</p>
+
+          <h1 className={`${titulo} group mt-3 text-5xl font-semibold leading-[1.02] tracking-tight text-mata sm:text-6xl lg:text-7xl`}>
+            Seu solo diz o que{" "}
+            <span className="relative inline-block italic text-folha">
+              plantar
+              <svg className="absolute -bottom-3 left-0 h-4 w-full text-terra" viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  d="M3 11C40 4 90 3 120 7s50 6 77-2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  pathLength={1}
+                  className="[stroke-dasharray:1] group-hover:animate-[desenhar_0.9s_ease-out]"
+                />
+                <style>{"@keyframes desenhar{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"}</style>
+              </svg>
+            </span>
+            .
+            <span className="mt-2 block font-normal text-mata/80">A gente ajuda a ouvir.</span>
+          </h1>
+
+          <p className="mt-8 max-w-xl text-lg leading-8 text-mata/75">
+            O CultivaSerra reúne propriedades, talhões e análises de solo num só lugar e transforma esses dados em
+            recomendações de rotação para pequenos e médios produtores do Espírito Santo.
           </p>
-          <p className="mt-6 max-w-2xl text-base leading-8 text-mata/75">
-            O CultivaSerra e uma plataforma web criada para apoiar produtores rurais no registro, planejamento e acompanhamento das areas cultivadas. A solucao permite organizar informacoes sobre propriedades, talhoes, culturas, ciclos de plantio, colheitas, produtividade e historico de uso do solo.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a className="rounded-full bg-folha px-6 py-3 text-center font-semibold text-white transition hover:bg-mata" href="#projeto">
-              Conhecer o projeto
-            </a>
-            <Link className="rounded-full border border-mata/25 bg-white/70 px-6 py-3 text-center font-semibold text-mata transition hover:bg-white" to="/login">
-              Entrar no sistema
+
+          <div className="mt-9 flex flex-wrap items-center gap-6">
+            <Link
+              to="/login"
+              className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full border-2 border-mata bg-mata px-7 py-3.5 font-semibold text-neblina"
+            >
+              <span className="absolute inset-0 -translate-x-full bg-terra transition-transform duration-500 ease-out group-hover:translate-x-0" />
+              <span className="relative">Entrar no sistema</span>
+              <span className="relative transition-transform duration-300 group-hover:translate-x-1">→</span>
             </Link>
+            <a
+              href="#projeto"
+              className="group inline-flex items-center gap-2 font-semibold text-mata underline decoration-terra/40 decoration-2 underline-offset-8 transition hover:decoration-terra"
+            >
+              Como funciona
+              <span className="transition-transform duration-300 group-hover:translate-y-1">↓</span>
+            </a>
           </div>
+
+          <ol className="mt-14 grid gap-6 border-t border-mata/15 pt-8 sm:grid-cols-3">
+            {passos.map((passo) => (
+              <li key={passo.numero} className="group cursor-default">
+                <span className={`${titulo} text-3xl italic text-mata/25 transition-colors duration-300 group-hover:text-terra`}>
+                  {passo.numero}
+                </span>
+                <span className="mt-2 block h-px w-8 bg-mata/30 transition-all duration-500 group-hover:w-full group-hover:bg-terra" />
+                <p className="mt-3 font-semibold text-mata">{passo.titulo}</p>
+                <p className="mt-1 text-sm leading-6 text-mata/65">{passo.texto}</p>
+              </li>
+            ))}
+          </ol>
         </div>
 
-        <div className="relative min-h-[430px] rounded-[2rem] bg-mata p-6 text-white shadow-card">
-          <div className="absolute inset-0 rounded-[2rem] bg-[linear-gradient(145deg,rgba(108,154,59,0.92),rgba(41,75,41,0.98)_55%,rgba(122,75,43,0.95))]" />
-          <div className="relative flex h-full min-h-[380px] flex-col justify-between">
-            <div className="grid grid-cols-2 gap-4">
-              {heroMetrics.map(([label, icon]) => (
-                <div key={label} className="rounded-3xl border border-white/20 bg-white/10 p-4 backdrop-blur">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neblina text-mata">
-                    <LandingIcon name={icon} />
-                  </div>
-                  <p className="mt-4 text-sm font-semibold">{label}</p>
+        {/* Caderno de campo: foto colada e ficha do talhão */}
+        <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
+          <figure className="absolute -top-10 right-2 z-10 w-40 rotate-6 bg-white p-2 pb-7 shadow-[0_12px_30px_rgba(41,75,41,0.18)] transition duration-500 hover:rotate-0 hover:scale-105 sm:w-44">
+            <span className="absolute -top-3 left-1/2 h-6 w-16 -translate-x-1/2 -rotate-3 bg-folha/30" />
+            <img src={fotoCampo} alt="Produtores consultando dados no meio da lavoura" className="aspect-square w-full object-cover" />
+            <figcaption className={`${anotacao} absolute inset-x-0 bottom-1 text-center text-lg text-mata/70`}>visita de campo</figcaption>
+          </figure>
+
+          <article className="relative mt-16 -rotate-2 rounded-sm border border-mata/15 bg-[#fffdf6] p-7 shadow-[0_20px_45px_rgba(41,75,41,0.14)] transition duration-500 hover:-translate-y-1 hover:rotate-0">
+            <div className="flex items-baseline justify-between border-b-2 border-double border-mata/20 pb-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-terra">Ficha do talhão</p>
+              <p className={`${titulo} text-2xl italic text-mata`}>nº 02</p>
+            </div>
+
+            <dl className="mt-5 space-y-3 text-sm">
+              {fichaCampos.map(([rotulo, valor]) => (
+                <div key={rotulo} className="group flex items-end gap-2">
+                  <dt className="text-mata/60 transition-colors group-hover:text-mata">{rotulo}</dt>
+                  <span className="mb-1 flex-1 border-b border-dotted border-mata/25" />
+                  <dd className={`${titulo} text-lg font-semibold text-mata`}>{valor}</dd>
                 </div>
               ))}
-            </div>
-            <div className="mt-6 rounded-3xl bg-neblina p-5 text-mata">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-terra">Visao da propriedade</p>
-              <div className="mt-4 grid gap-3">
-                <div className="h-4 rounded-full bg-folha/80" />
-                <div className="h-4 w-4/5 rounded-full bg-terra/70" />
-                <div className="h-4 w-2/3 rounded-full bg-mata/70" />
-              </div>
-              <p className="mt-5 text-sm leading-6 text-mata/75">
-                Planejamento de talhoes, culturas e ciclos produtivos em uma unica base de acompanhamento.
+            </dl>
+
+            <div className="mt-6 rounded-sm bg-neblina/70 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-terra">Próxima rotação</p>
+              <p className={`${titulo} mt-1 text-xl text-mata`}>
+                Feijão <span className="text-mata/40">→</span> Brássicas
               </p>
+              <p className={`${anotacao} mt-1 text-xl leading-6 text-terra`}>fazer calagem antes do plantio!</p>
             </div>
-          </div>
+
+            <span
+              className={`${titulo} absolute -right-4 bottom-20 rotate-[-14deg] rounded border-2 border-terra/60 px-3 py-1 text-sm font-semibold uppercase tracking-[0.2em] text-terra/70`}
+            >
+              Analisado
+            </span>
+          </article>
         </div>
       </div>
     </section>

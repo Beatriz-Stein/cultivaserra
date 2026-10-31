@@ -15,7 +15,11 @@ export function LandingHeader() {
         </Link>
         <nav className="hidden items-center gap-5 text-sm font-semibold text-mata/75 lg:flex">
           {navItems.map((item) => (
-            <a key={item.href} className="transition hover:text-mata" href={item.href}>
+            <a
+              key={item.href}
+              className="relative py-1 transition hover:text-mata after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-folha after:transition-transform after:duration-300 hover:after:scale-x-100"
+              href={item.href}
+            >
               {item.label}
             </a>
           ))}
