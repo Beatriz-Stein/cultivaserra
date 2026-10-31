@@ -192,3 +192,47 @@ export interface RecomendacaoAgricolaResponse {
   atencaoAluminio: boolean;
   recomendacaoTextual: string;
 }
+
+export type SituacaoTalhao = "OK" | "ATENCAO" | "SEM_ANALISE";
+
+export interface DashboardAlerta {
+  tipo: "SEM_ANALISE" | "ANALISE_ANTIGA" | "CALAGEM" | "ALUMINIO" | "EROSAO";
+  severidade: "ALTA" | "MEDIA";
+  titulo: string;
+  mensagem: string;
+  talhaoId: number;
+  talhaoNome: string;
+  propriedadeNome: string;
+}
+
+export interface DashboardTalhao {
+  talhaoId: number;
+  talhaoNome: string;
+  propriedadeId: number;
+  propriedadeNome: string;
+  area?: number;
+  ultimaAnaliseId?: number;
+  ultimaAnaliseData?: string;
+  ph?: number;
+  saturacaoBases?: number;
+  situacao: SituacaoTalhao;
+}
+
+export interface Dashboard {
+  totalPropriedades: number;
+  totalTalhoes: number;
+  areaTotalTalhoes: number;
+  totalAnalises: number;
+  talhoesSemAnalise: number;
+  totalRecomendacoes: number;
+  ultimaAnalise?: {
+    analiseId: number;
+    talhaoId: number;
+    talhaoNome: string;
+    propriedadeNome: string;
+    dataAnalise: string;
+  };
+  ultimaRecomendacao?: string;
+  alertas: DashboardAlerta[];
+  talhoes: DashboardTalhao[];
+}
