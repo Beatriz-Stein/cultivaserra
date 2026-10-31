@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
-import { useAuth } from "../hooks/useAuth";
 import { dashboardService } from "../services/dashboardService";
 import type { Dashboard, DashboardAlerta, SituacaoTalhao } from "../types/domain";
 
@@ -17,13 +16,6 @@ function formatarData(data?: string | null) {
   if (!data) return "—";
   const [ano, mes, dia] = data.slice(0, 10).split("-");
   return `${dia}/${mes}/${ano}`;
-}
-
-function saudacao() {
-  const hora = new Date().getHours();
-  if (hora < 12) return "Bom dia";
-  if (hora < 18) return "Boa tarde";
-  return "Boa noite";
 }
 
 function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
@@ -119,7 +111,6 @@ function PrimeirosPassos() {
 }
 
 export function DashboardPage() {
-  const { usuario } = useAuth();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -139,14 +130,9 @@ export function DashboardPage() {
     carregar();
   }, [carregar]);
 
-  const primeiroNome = usuario?.nome?.split(" ")[0];
-
   return (
     <div>
-      <PageHeader
-        title={primeiroNome ? `${saudacao()}, ${primeiroNome}` : "Painel"}
-        subtitle="Veja como estão suas áreas de plantio e o que precisa da sua atenção."
-      />
+      <PageHeader title="Painel" subtitle="Resumo das suas áreas de plantio e do que precisa da sua atenção." />
 
       {carregando && <Carregando />}
 
