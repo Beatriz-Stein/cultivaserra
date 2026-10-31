@@ -2,13 +2,16 @@ package br.com.cultivaserra.service;
 
 import br.com.cultivaserra.dto.DashboardResponseDTO;
 import br.com.cultivaserra.dto.DashboardResponseDTO.Alerta;
+import br.com.cultivaserra.dto.DashboardResponseDTO.ProximaColheita;
 import br.com.cultivaserra.dto.DashboardResponseDTO.SituacaoTalhao;
 import br.com.cultivaserra.dto.DashboardResponseDTO.UltimaAnalise;
 import br.com.cultivaserra.entity.AnaliseSolo;
+import br.com.cultivaserra.entity.Plantio;
 import br.com.cultivaserra.entity.Propriedade;
 import br.com.cultivaserra.entity.Talhao;
 import br.com.cultivaserra.enums.RiscoDeErosaoEnum;
 import br.com.cultivaserra.repository.AnaliseSoloRepository;
+import br.com.cultivaserra.repository.PlantioRepository;
 import br.com.cultivaserra.repository.PropriedadeRepository;
 import br.com.cultivaserra.repository.RecomendacaoRotacaoRepository;
 import br.com.cultivaserra.repository.TalhaoRepository;
@@ -34,6 +37,7 @@ public class DashboardService {
     private static final BigDecimal SATURACAO_ALUMINIO_MAXIMA = new BigDecimal("20");
     private static final BigDecimal ALUMINIO_MAXIMO = new BigDecimal("0.5");
     private static final int MESES_VALIDADE_ANALISE = 24;
+    private static final int DIAS_PROXIMA_COLHEITA = 30;
 
     private static final String SEVERIDADE_ALTA = "ALTA";
     private static final String SEVERIDADE_MEDIA = "MEDIA";
@@ -43,6 +47,7 @@ public class DashboardService {
     private final TalhaoRepository talhaoRepository;
     private final AnaliseSoloRepository analiseSoloRepository;
     private final RecomendacaoRotacaoRepository recomendacaoRotacaoRepository;
+    private final PlantioRepository plantioRepository;
     private final FertilidadeSoloService fertilidadeSoloService;
 
     @Transactional(readOnly = true)
@@ -99,6 +104,32 @@ public class DashboardService {
             situacoes.add(situacao(talhao, ultima, saturacaoBases, temAtencao ? "ATENCAO" : "OK"));
         }
 
+        LocalDate hoje = LocalDate.now();
+        List<Plantio> plantiosAtivos = plantioRepository.findByTalhaoPropriedadeUsuarioIdOrderByDataInicioDesc(usuarioId)
+                .stream()
+                .filter(plantio -> !PlantioService.statusAtual(plantio).isEncerrado())
+                .toList();
+
+        List<ProximaColheita> proximasColheitas = new ArrayList<>();
+        for (Plantio plantio : plantiosAtivos) {
+            LocalDate previsao = plantio.getDataPrevisaoColheita();
+            if (previsao == null) {
+                continue;
+            }
+            long dias = ChronoUnit.DAYS.between(hoje, previsao);
+            if (dias < 0) {
+                alertas.add(new Alerta("COLHEITA_ATRASADA", SEVERIDADE_MEDIA,
+                        "Colheita de " + plantio.getCultura().getNome() + " passou da data prevista",
+                        "Se já colheu, registre a colheita para manter o histórico do talhão em dia.",
+                        plantio.getTalhao().getId(), plantio.getTalhao().getNome(),
+                        plantio.getTalhao().getPropriedade().getNome(), plantio.getId()));
+            } else if (dias <= DIAS_PROXIMA_COLHEITA) {
+                proximasColheitas.add(new ProximaColheita(plantio.getId(), plantio.getCultura().getNome(),
+                        plantio.getTalhao().getNome(), plantio.getTalhao().getPropriedade().getNome(), previsao, dias));
+            }
+        }
+        proximasColheitas.sort(Comparator.comparing(ProximaColheita::dataPrevisaoColheita));
+
         alertas.sort(Comparator.comparing((Alerta alerta) -> SEVERIDADE_ALTA.equals(alerta.severidade()) ? 0 : 1));
 
         var recomendacoes = recomendacaoRotacaoRepository.findByUsuarioIdOrderByDataGeracaoDesc(usuarioId);
@@ -121,6 +152,7 @@ public class DashboardService {
                 totalAnalises,
                 talhoesSemAnalise,
                 totalRecomendacoes,
+                plantiosAtivos.size(),
                 ultimaAnaliseGeral == null ? null : new UltimaAnalise(
                         ultimaAnaliseGeral.getId(),
                         ultimaAnaliseGeral.getTalhao().getId(),
@@ -129,7 +161,8 @@ public class DashboardService {
                         ultimaAnaliseGeral.getDataAnalise()),
                 ultimaRecomendacao,
                 alertas,
-                situacoes
+                situacoes,
+                proximasColheitas
         );
     }
 
@@ -168,7 +201,7 @@ public class DashboardService {
     }
 
     private Alerta alerta(String tipo, String severidade, String titulo, String mensagem, Talhao talhao) {
-        return new Alerta(tipo, severidade, titulo, mensagem, talhao.getId(), talhao.getNome(), talhao.getPropriedade().getNome());
+        return new Alerta(tipo, severidade, titulo, mensagem, talhao.getId(), talhao.getNome(), talhao.getPropriedade().getNome(), null);
     }
 
     private SituacaoTalhao situacao(Talhao talhao, AnaliseSolo ultima, BigDecimal saturacaoBases, String situacao) {

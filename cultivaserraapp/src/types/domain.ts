@@ -196,13 +196,23 @@ export interface RecomendacaoAgricolaResponse {
 export type SituacaoTalhao = "OK" | "ATENCAO" | "SEM_ANALISE";
 
 export interface DashboardAlerta {
-  tipo: "SEM_ANALISE" | "ANALISE_ANTIGA" | "CALAGEM" | "ALUMINIO" | "EROSAO";
+  tipo: "SEM_ANALISE" | "ANALISE_ANTIGA" | "CALAGEM" | "ALUMINIO" | "EROSAO" | "COLHEITA_ATRASADA";
   severidade: "ALTA" | "MEDIA";
   titulo: string;
   mensagem: string;
   talhaoId: number;
   talhaoNome: string;
   propriedadeNome: string;
+  plantioId?: number;
+}
+
+export interface DashboardProximaColheita {
+  plantioId: number;
+  culturaNome: string;
+  talhaoNome: string;
+  propriedadeNome: string;
+  dataPrevisaoColheita: string;
+  diasParaColheita: number;
 }
 
 export interface DashboardTalhao {
@@ -225,6 +235,7 @@ export interface Dashboard {
   totalAnalises: number;
   talhoesSemAnalise: number;
   totalRecomendacoes: number;
+  totalPlantiosAtivos: number;
   ultimaAnalise?: {
     analiseId: number;
     talhaoId: number;
@@ -235,4 +246,43 @@ export interface Dashboard {
   ultimaRecomendacao?: string;
   alertas: DashboardAlerta[];
   talhoes: DashboardTalhao[];
+  proximasColheitas: DashboardProximaColheita[];
+}
+
+export type StatusPlantio = "PLANEJADO" | "EM_ANDAMENTO" | "COLHIDO" | "PERDIDO";
+
+export type TipoOcorrenciaPlantio = "ADUBACAO" | "IRRIGACAO" | "PRAGA_DOENCA" | "TRATO_CULTURAL" | "CLIMA" | "OBSERVACAO";
+
+export interface PlantioOcorrencia {
+  id: number;
+  tipo: TipoOcorrenciaPlantio;
+  tipoDescricao: string;
+  dataOcorrencia: string;
+  descricao: string;
+  dataRegistro: string;
+}
+
+export interface Plantio {
+  id: number;
+  talhaoId: number;
+  talhaoNome: string;
+  propriedadeId: number;
+  propriedadeNome: string;
+  culturaId: number;
+  culturaNome: string;
+  dataInicio: string;
+  dataPrevisaoColheita?: string;
+  dataFim?: string;
+  areaPlantada?: number;
+  produtividade?: number;
+  status: StatusPlantio;
+  statusDescricao: string;
+  observacoes?: string;
+  diasDesdePlantio: number;
+  diasParaColheita?: number;
+  progresso?: number;
+  colheitaAtrasada: boolean;
+  totalOcorrencias: number;
+  ultimaOcorrencia?: PlantioOcorrencia;
+  ocorrencias: PlantioOcorrencia[];
 }

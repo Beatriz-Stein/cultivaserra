@@ -40,6 +40,8 @@ function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
     }
     case "EROSAO":
       return { rotulo: "Revisar talhão", destino: `/talhoes/${alerta.talhaoId}/editar` };
+    case "COLHEITA_ATRASADA":
+      return { rotulo: "Registrar colheita", destino: `/plantios/${alerta.plantioId}` };
   }
 }
 
@@ -161,7 +163,17 @@ export function DashboardPage() {
 
       {!carregando && dashboard && dashboard.totalPropriedades > 0 && (
         <div className="grid gap-6">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <Indicador
+              titulo="Plantios ativos"
+              valor={String(dashboard.totalPlantiosAtivos)}
+              detalhe={
+                dashboard.proximasColheitas.length > 0
+                  ? `${dashboard.proximasColheitas.length} ${dashboard.proximasColheitas.length === 1 ? "colheita" : "colheitas"} nos próximos 30 dias`
+                  : "Acompanhe até a colheita"
+              }
+              destino="/plantios"
+            />
             <Indicador
               titulo="Propriedades"
               valor={String(dashboard.totalPropriedades)}
@@ -253,9 +265,44 @@ export function DashboardPage() {
 
             <div className="grid content-start gap-6">
               <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
+                <h2 className="font-display text-2xl text-mata">Próximas colheitas</h2>
+                {dashboard.proximasColheitas.length === 0 ? (
+                  <p className="mt-3 text-sm text-mata/65">
+                    Nenhuma colheita prevista para os próximos 30 dias.{" "}
+                    <Link to="/plantios/novo" className="font-semibold text-terra hover:underline">
+                      Registrar plantio
+                    </Link>
+                  </p>
+                ) : (
+                  <ul className="mt-4 grid gap-2">
+                    {dashboard.proximasColheitas.slice(0, 4).map((colheita) => (
+                      <li key={colheita.plantioId}>
+                        <Link
+                          to={`/plantios/${colheita.plantioId}`}
+                          className="flex items-center gap-4 rounded-2xl bg-neblina/60 px-4 py-3 transition hover:bg-neblina"
+                        >
+                          <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-white text-mata">
+                            <span className="font-display text-lg leading-none">{colheita.diasParaColheita}</span>
+                            <span className="text-[10px] uppercase text-mata/55">{colheita.diasParaColheita === 1 ? "dia" : "dias"}</span>
+                          </span>
+                          <span>
+                            <span className="block font-semibold text-mata">{colheita.culturaNome}</span>
+                            <span className="block text-xs text-mata/60">
+                              {colheita.talhaoNome} · {formatarData(colheita.dataPrevisaoColheita)}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
                 <h2 className="font-display text-2xl text-mata">Atalhos</h2>
                 <div className="mt-4 grid gap-2">
                   {[
+                    { rotulo: "Registrar novo plantio", destino: "/plantios/novo" },
                     { rotulo: "Importar laudo de solo (PDF)", destino: "/propriedades" },
                     { rotulo: "Gerar recomendação de plantio", destino: "/recomendacoes/nova" },
                     { rotulo: "Cadastrar nova propriedade", destino: "/propriedades/nova" },

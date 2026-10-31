@@ -11,6 +11,7 @@ import br.com.cultivaserra.entity.Talhao;
 import br.com.cultivaserra.entity.Usuario;
 import br.com.cultivaserra.exception.RecursoNaoEncontradoException;
 import br.com.cultivaserra.repository.MunicipioRepository;
+import br.com.cultivaserra.repository.PlantioRepository;
 import br.com.cultivaserra.repository.PropriedadeRepository;
 import br.com.cultivaserra.repository.TalhaoRepository;
 import jakarta.transaction.Transactional;
@@ -29,6 +30,7 @@ public class PropriedadeService {
     private final PropriedadeRepository propriedadeRepository;
     private final MunicipioRepository municipioRepository;
     private final TalhaoRepository talhaoRepository;
+    private final PlantioRepository plantioRepository;
     private final UsuarioService usuarioService;
     private final MunicipioRegiaoAgricolaService municipioRegiaoAgricolaService;
 
@@ -163,8 +165,17 @@ public class PropriedadeService {
                 talhao.getTipoSolo() != null ? talhao.getTipoSolo().getNome() : null,
                 talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getId() : null,
                 talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getNome() : null,
-                null,
+                culturaAtual(talhao),
                 talhao.getObservacoes()
         );
+    }
+
+    private String culturaAtual(Talhao talhao) {
+        return plantioRepository.findByTalhaoIdOrderByDataInicioDesc(talhao.getId())
+                .stream()
+                .filter(plantio -> !plantio.getStatus().isEncerrado())
+                .findFirst()
+                .map(plantio -> plantio.getCultura().getNome())
+                .orElse(null);
     }
 }

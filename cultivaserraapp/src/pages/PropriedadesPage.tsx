@@ -236,6 +236,9 @@ function TalhaoItem({
           <Link className="rounded-full bg-folha px-4 py-2 text-sm font-semibold text-white" to={`/talhoes/${talhao.id}/fertilidade`}>
             Ver fertilidade
           </Link>
+          <Link className="rounded-full border border-folha px-4 py-2 text-sm font-semibold text-mata" to={`/plantios/novo?talhaoId=${talhao.id}`}>
+            Novo plantio
+          </Link>
           <Link className="rounded-full bg-mata px-4 py-2 text-sm font-semibold text-white" to={`/talhoes/${talhao.id}/editar`}>
             Editar
           </Link>

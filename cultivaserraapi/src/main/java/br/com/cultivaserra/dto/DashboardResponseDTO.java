@@ -12,11 +12,23 @@ public record DashboardResponseDTO(
         long totalAnalises,
         long talhoesSemAnalise,
         long totalRecomendacoes,
+        long totalPlantiosAtivos,
         UltimaAnalise ultimaAnalise,
         LocalDateTime ultimaRecomendacao,
         List<Alerta> alertas,
-        List<SituacaoTalhao> talhoes
+        List<SituacaoTalhao> talhoes,
+        List<ProximaColheita> proximasColheitas
 ) {
+
+    public record ProximaColheita(
+            Long plantioId,
+            String culturaNome,
+            String talhaoNome,
+            String propriedadeNome,
+            LocalDate dataPrevisaoColheita,
+            long diasParaColheita
+    ) {
+    }
 
     public record UltimaAnalise(
             Long analiseId,
@@ -34,7 +46,8 @@ public record DashboardResponseDTO(
             String mensagem,
             Long talhaoId,
             String talhaoNome,
-            String propriedadeNome
+            String propriedadeNome,
+            Long plantioId
     ) {
     }
 
