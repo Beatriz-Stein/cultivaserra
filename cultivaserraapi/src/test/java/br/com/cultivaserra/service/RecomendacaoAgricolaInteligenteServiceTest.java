@@ -32,6 +32,9 @@ class RecomendacaoAgricolaInteligenteServiceTest {
     @Mock
     private MunicipioRegiaoAgricolaService municipioRegiaoAgricolaService;
 
+    @Mock
+    private TalhaoService talhaoService;
+
     private RecomendacaoAgricolaInteligenteService service;
 
     @BeforeEach
@@ -40,7 +43,8 @@ class RecomendacaoAgricolaInteligenteServiceTest {
                 regiaoAgricolaRepository,
                 municipioRepository,
                 analiseSoloRepository,
-                municipioRegiaoAgricolaService
+                municipioRegiaoAgricolaService,
+                talhaoService
         );
     }
 

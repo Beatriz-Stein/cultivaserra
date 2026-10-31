@@ -1,9 +1,20 @@
 *.log
-.env
-.env.*
 .DS_Store
 
+# Variáveis de ambiente com segredos (use .env.example como modelo)
+.env
+.env.*
+!.env.example
+
+# Backend
 cultivaserraapi/target/
-cultivaserraapi/.env*
+cultivaserraapi/cp.txt
+
+# Frontend
 cultivaserraapp/node_modules/
 cultivaserraapp/dist/
+*.tsbuildinfo
+
+# Lockfiles criados por engano fora do frontend
+/package-lock.json
+cultivaserraapi/package-lock.json

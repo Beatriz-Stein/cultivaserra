@@ -23,7 +23,7 @@ public class JwtService {
     private final long expirationMs;
 
     public JwtService(
-            @Value("${APP_JWT_SECRET:sU0vhPNzo0Lha0HOEk61g0n0//luw04RlY2DkqIcI/Ac=}") String secret,
+            @Value("${APP_JWT_SECRET}") String secret,
             @Value("${APP_JWT_EXPIRATION_MS:86400000}") long expirationMs) {
         this.secret = secret;
         this.expirationMs = expirationMs;

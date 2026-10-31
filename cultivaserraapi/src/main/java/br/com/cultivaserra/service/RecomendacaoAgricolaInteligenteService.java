@@ -23,6 +23,7 @@ public class RecomendacaoAgricolaInteligenteService {
     private final MunicipioRepository municipioRepository;
     private final AnaliseSoloRepository analiseSoloRepository;
     private final MunicipioRegiaoAgricolaService municipioRegiaoAgricolaService;
+    private final TalhaoService talhaoService;
 
     public RecomendacaoAgricolaResponseDTO gerar(RecomendacaoAgricolaRequestDTO request) {
         RecomendacaoInput input = montarInput(request);
@@ -60,6 +61,8 @@ public class RecomendacaoAgricolaInteligenteService {
         if (request.analiseSoloId() != null) {
             analise = analiseSoloRepository.findById(request.analiseSoloId())
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Análise de solo não encontrada."));
+
+            talhaoService.obterEntidadeDoUsuario(analise.getTalhao().getId());
         }
 
         Municipio municipio = null;
