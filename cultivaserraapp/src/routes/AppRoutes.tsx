@@ -17,7 +17,6 @@ import { PlantiosPage } from "../pages/PlantiosPage";
 import { PlantioFormPage } from "../pages/PlantioFormPage";
 import { PlantioDetalhePage } from "../pages/PlantioDetalhePage";
 import { RecomendacoesPage } from "../pages/RecomendacoesPage";
-import { ResultadoRecomendacaoPage } from "../pages/ResultadoRecomendacaoPage";
 
 export function AppRoutes() {
   return (
@@ -47,7 +46,7 @@ export function AppRoutes() {
             <Route path="/plantios/:plantioId" element={<PlantioDetalhePage />} />
             <Route path="/plantios/:plantioId/editar" element={<PlantioFormPage />} />
             <Route path="/recomendacoes" element={<RecomendacoesPage />} />
-            <Route path="/recomendacoes/nova" element={<ResultadoRecomendacaoPage />} />
+            <Route path="/recomendacoes/nova" element={<RecomendacoesPage />} />
           </Route>
         </Route>
       </Routes>

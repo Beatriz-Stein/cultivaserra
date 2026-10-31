@@ -1,130 +1,302 @@
-import type { FertilidadeSoloResponse } from "../types/domain";
+import { Link } from "react-router-dom";
+import type { AnaliseSolo, FertilidadeSoloResponse } from "../types/domain";
 
 type Props = {
   fertilidade: FertilidadeSoloResponse;
+  analise?: AnaliseSolo | null;
 };
 
-const nf = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+type Nivel = "bom" | "atencao" | "ruim";
 
-export function FertilidadeSoloCard({ fertilidade }: Props) {
-  const status = obterStatus(fertilidade.classificacaoIndiceFertilidade);
-  const indicadores = [
-    ["Soma de Bases", fertilidade.somaBases],
-    ["CTC Total", fertilidade.ctcTotal],
-    ["CTC Efetiva", fertilidade.ctcEfetiva],
-    ["Saturação por Bases", fertilidade.saturacaoBases, "%"],
-    ["Saturação por Alumínio", fertilidade.saturacaoAluminio, "%"],
-  ];
-  const classificacoes = [
-    ["pH", fertilidade.classificacaoPh],
-    ["Matéria Orgânica", fertilidade.classificacaoMateriaOrganica],
-    ["Fósforo", fertilidade.classificacaoFosforo],
-    ["Potássio", fertilidade.classificacaoPotassio],
-    ["Cálcio", fertilidade.classificacaoCalcio],
-    ["Magnésio", fertilidade.classificacaoMagnesio],
-    ["Alumínio", fertilidade.classificacaoAluminio],
-    ["V%", fertilidade.classificacaoSaturacaoBases],
-    ["m%", fertilidade.classificacaoSaturacaoAluminio],
-  ];
-  const recomendacoes = [
-    ["Calagem", fertilidade.recomendacaoCalagem],
-    ["Gessagem", fertilidade.recomendacaoGessagem],
-    ["Fósforo", fertilidade.recomendacaoFosforo],
-    ["Potássio", fertilidade.recomendacaoPotassio],
-    ["Matéria Orgânica", fertilidade.recomendacaoMateriaOrganica],
-  ];
+const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
+const estiloNivel: Record<Nivel, { chip: string; barra: string; rotulo: string }> = {
+  bom: { chip: "bg-folha/15 text-mata", barra: "bg-folha", rotulo: "Bom" },
+  atencao: { chip: "bg-amber-100 text-amber-800", barra: "bg-amber-400", rotulo: "Atenção" },
+  ruim: { chip: "bg-red-100 text-red-700", barra: "bg-red-500", rotulo: "Precisa corrigir" },
+};
+
+/** Traduz a classificação técnica em bom / atenção / ruim, conforme o indicador. */
+function nivelDe(indicador: "ph" | "nutriente" | "aluminio" | "saturacaoAluminio", classificacao: string): Nivel {
+  const c = classificacao.toLowerCase();
+  if (indicador === "ph") {
+    if (c === "adequado") return "bom";
+    if (c.startsWith("muito")) return "ruim";
+    return "atencao";
+  }
+  if (indicador === "aluminio") {
+    if (c === "ausente" || c === "baixo") return "bom";
+    if (c.startsWith("méd")) return "atencao";
+    return "ruim";
+  }
+  if (indicador === "saturacaoAluminio") {
+    if (c === "baixa") return "bom";
+    if (c === "média") return "atencao";
+    return "ruim";
+  }
+  if (c.startsWith("alt")) return "bom";
+  if (c.startsWith("méd")) return "atencao";
+  return "ruim";
+}
+
+function Semaforo({ nivel }: { nivel: Nivel }) {
+  const ordem: Nivel[] = ["ruim", "atencao", "bom"];
   return (
-    <section className="mt-5 rounded-3xl border border-mata/10 bg-white p-5 shadow-card">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h4 className="font-display text-2xl text-mata">Fertilidade do Solo</h4>
-          <p className="text-sm text-mata/70">Análise de {formatarData(fertilidade.dataAnalise)}</p>
-        </div>
-        <span className={`w-fit rounded-full px-4 py-2 text-sm font-semibold ${status.badge}`}>
-          {fertilidade.classificacaoIndiceFertilidade}
-        </span>
-      </div>
-
-      <div className="mt-5">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-sm uppercase tracking-[0.18em] text-terra">IFS</p>
-            <p className="font-display text-5xl text-mata">{nf.format(fertilidade.indiceFertilidade)}</p>
-          </div>
-          <p className="pb-2 text-sm text-mata/70">0 a 100</p>
-        </div>
-        <div className="mt-3 h-4 overflow-hidden rounded-full bg-mata/10">
-          <div
-            className={`h-full rounded-full ${status.bar}`}
-            style={{ width: `${Math.max(0, Math.min(100, fertilidade.indiceFertilidade))}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {indicadores.map(([titulo, valor, sufixo]) => (
-          <div key={titulo} className="rounded-2xl border border-mata/10 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-terra">{titulo}</p>
-            <p className="mt-2 text-2xl font-semibold text-mata">
-              {nf.format(Number(valor))}
-              {sufixo ?? ""}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {classificacoes.map(([titulo, valor]) => (
-          <div key={titulo} className="flex items-center justify-between gap-3 rounded-2xl bg-neblina/60 px-4 py-3">
-            <span className="text-sm font-semibold text-mata">{titulo}</span>
-            <span className="text-right text-sm text-mata/75">{valor}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-3 lg:grid-cols-2">
-        {recomendacoes.map(([titulo, texto]) => (
-          <div key={titulo} className="rounded-2xl border border-mata/10 p-4">
-            <p className="font-semibold text-mata">{titulo}</p>
-            <p className="mt-2 text-sm leading-6 text-mata/75">{texto}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className={`mt-6 rounded-2xl p-4 ${status.diagnostico}`}>
-        <p className="font-semibold">Diagnóstico geral</p>
-        <p className="mt-2 text-sm leading-6">{fertilidade.diagnosticoGeral}</p>
-      </div>
-    </section>
+    <div className="flex gap-1" aria-hidden="true">
+      {ordem.map((item) => (
+        <span key={item} className={`h-1.5 flex-1 rounded-full transition ${item === nivel ? estiloNivel[item].barra : "bg-mata/10"}`} />
+      ))}
+    </div>
   );
 }
 
-function obterStatus(classificacao: string) {
-  if (classificacao === "Baixa fertilidade") {
-    return {
-      badge: "bg-orange-100 text-orange-800",
-      bar: "bg-orange-500",
-      diagnostico: "bg-orange-50 text-orange-900",
-    };
-  }
-  if (classificacao === "Fertilidade média") {
-    return {
-      badge: "bg-yellow-100 text-yellow-800",
-      bar: "bg-yellow-500",
-      diagnostico: "bg-yellow-50 text-yellow-900",
-    };
-  }
-  return {
-    badge: "bg-green-100 text-green-800",
-    bar: "bg-green-600",
-    diagnostico: "bg-green-50 text-green-900",
-  };
+function Anel({ valor, nivel }: { valor: number; nivel: Nivel }) {
+  const raio = 52;
+  const circunferencia = 2 * Math.PI * raio;
+  const preenchido = (Math.max(0, Math.min(100, valor)) / 100) * circunferencia;
+  const cor = nivel === "bom" ? "text-folha" : nivel === "atencao" ? "text-amber-400" : "text-red-500";
+  return (
+    <div className="relative h-36 w-36 shrink-0">
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r={raio} fill="none" strokeWidth="12" className="stroke-mata/10" />
+        <circle
+          cx="60"
+          cy="60"
+          r={raio}
+          fill="none"
+          strokeWidth="12"
+          strokeLinecap="round"
+          stroke="currentColor"
+          className={`${cor} transition-all duration-1000`}
+          strokeDasharray={`${preenchido} ${circunferencia}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-4xl text-mata">{Math.round(valor)}</span>
+        <span className="text-xs text-mata/55">de 100</span>
+      </div>
+    </div>
+  );
 }
 
 function formatarData(data: string) {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(data));
+  const [ano, mes, dia] = data.slice(0, 10).split("-");
+  return `${dia}/${mes}/${ano}`;
+}
+
+export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
+  const geral: Nivel =
+    fertilidade.classificacaoIndiceFertilidade === "Boa fertilidade"
+      ? "bom"
+      : fertilidade.classificacaoIndiceFertilidade === "Fertilidade média"
+        ? "atencao"
+        : "ruim";
+
+  const frase = {
+    bom: "Seu solo está bom para plantar.",
+    atencao: "Seu solo é razoável, mas precisa de alguns ajustes.",
+    ruim: "Seu solo precisa de correção antes de plantar.",
+  }[geral];
+
+  const nivelPh = nivelDe("ph", fertilidade.classificacaoPh);
+  const nivelV = nivelDe("nutriente", fertilidade.classificacaoSaturacaoBases);
+  const nivelAl = nivelDe("aluminio", fertilidade.classificacaoAluminio);
+  const nivelP = nivelDe("nutriente", fertilidade.classificacaoFosforo);
+  const nivelK = nivelDe("nutriente", fertilidade.classificacaoPotassio);
+  const nivelMo = nivelDe("nutriente", fertilidade.classificacaoMateriaOrganica);
+  const nivelCaMg =
+    nivelDe("nutriente", fertilidade.classificacaoCalcio) === "ruim" || nivelDe("nutriente", fertilidade.classificacaoMagnesio) === "ruim";
+
+  const acoes: Array<{ titulo: string; porque: string; quando: string }> = [];
+  if (nivelPh !== "bom" || nivelV === "ruim") {
+    acoes.push({
+      titulo: "Aplicar calcário",
+      porque: `O solo está ácido ("azedo"). O calcário corrige a acidez e ajuda a planta a aproveitar os nutrientes.${
+        nivelCaMg ? " Prefira o calcário dolomítico, que também repõe cálcio e magnésio." : ""
+      }`,
+      quando: "De 60 a 90 dias antes de plantar.",
+    });
+  }
+  if (nivelAl !== "bom") {
+    acoes.push({
+      titulo: "Neutralizar o alumínio",
+      porque: "O alumínio em excesso queima as raízes. O calcário ajuda a neutralizar; em alguns casos o técnico indica também o gesso agrícola.",
+      quando: "Junto com a calagem.",
+    });
+  }
+  if (nivelP === "ruim") {
+    acoes.push({
+      titulo: "Adubar com fósforo",
+      porque: "Falta fósforo, que forma raízes, flores e frutos. Exemplo de adubo: superfosfato simples.",
+      quando: "Na cova ou no sulco, na hora do plantio.",
+    });
+  }
+  if (nivelK === "ruim") {
+    acoes.push({
+      titulo: "Adubar com potássio",
+      porque: "Falta potássio, que dá resistência à planta e qualidade aos frutos. Exemplo de adubo: cloreto de potássio.",
+      quando: "No plantio e em cobertura, dividido em partes.",
+    });
+  }
+  if (nivelMo === "ruim") {
+    acoes.push({
+      titulo: "Aumentar a matéria orgânica",
+      porque: "O solo tem pouca matéria orgânica. Esterco curtido, composto ou palhada deixam a terra mais fofa e guardam água.",
+      quando: "Antes do plantio e sempre que possível.",
+    });
+  }
+
+  const nutrientes: Array<{
+    nome: string;
+    sigla?: string;
+    valor?: number;
+    unidade: string;
+    classificacao: string;
+    nivel: Nivel;
+    serve: string;
+  }> = [
+    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido. O ideal para a maioria das plantas é entre 5,5 e 6,5." },
+    { nome: "Matéria orgânica", sigla: "MO", valor: analise?.materiaOrganica, unidade: "dag/kg", classificacao: fertilidade.classificacaoMateriaOrganica, nivel: nivelMo, serve: "Restos de plantas e esterco. Deixa o solo fofo e guarda água." },
+    { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos." },
+    { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos." },
+    { nome: "Cálcio", sigla: "Ca", valor: analise?.calcio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoCalcio, nivel: nivelDe("nutriente", fertilidade.classificacaoCalcio), serve: "Fortalece as raízes e a estrutura da planta." },
+    { nome: "Magnésio", sigla: "Mg", valor: analise?.magnesio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoMagnesio, nivel: nivelDe("nutriente", fertilidade.classificacaoMagnesio), serve: "Deixa as folhas verdes e ajuda a planta a se alimentar da luz." },
+    { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor." },
+  ];
+
+  const tecnicos = [
+    { titulo: "Saturação por bases (V%)", valor: `${nf.format(fertilidade.saturacaoBases)}%`, explica: "Quanto do solo está ocupado por nutrientes bons. Acima de 50–60% é desejável." },
+    { titulo: "Saturação por alumínio (m%)", valor: `${nf.format(fertilidade.saturacaoAluminio)}%`, explica: "Quanto do solo está ocupado por alumínio. Quanto menor, melhor." },
+    { titulo: "CTC total", valor: nf.format(fertilidade.ctcTotal), explica: "Capacidade do solo de segurar nutrientes, como uma 'caixa d'água' de adubo." },
+    { titulo: "Soma de bases (SB)", valor: nf.format(fertilidade.somaBases), explica: "Total de cálcio, magnésio, potássio e sódio no solo." },
+  ];
+
+  return (
+    <div className="grid gap-6">
+      {/* Resumo */}
+      <section className="flex flex-col items-center gap-6 rounded-[2rem] border border-mata/10 bg-white/90 p-6 text-center shadow-card sm:flex-row sm:text-left md:p-8">
+        <Anel valor={fertilidade.indiceFertilidade} nivel={geral} />
+        <div>
+          <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${estiloNivel[geral].chip}`}>
+            {fertilidade.classificacaoIndiceFertilidade}
+          </span>
+          <h2 className="mt-3 font-display text-2xl text-mata md:text-3xl">{frase}</h2>
+          <p className="mt-2 text-sm text-mata/65">
+            Nota de fertilidade calculada a partir da análise de {formatarData(fertilidade.dataAnalise)}. Quanto mais perto de 100, melhor.
+          </p>
+        </div>
+      </section>
+
+      {/* O que fazer */}
+      <section className="rounded-[2rem] border border-mata/10 bg-white/90 p-6 md:p-8">
+        <h2 className="font-display text-2xl text-mata">O que fazer antes de plantar</h2>
+        {acoes.length === 0 ? (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-folha/10 p-5 text-mata">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-folha text-white">✓</span>
+            Nenhuma correção urgente. Mantenha a adubação de manutenção indicada para a cultura.
+          </div>
+        ) : (
+          <ol className="mt-5 grid gap-3 md:grid-cols-2">
+            {acoes.map((acao, indice) => (
+              <li
+                key={acao.titulo}
+                className="flex gap-4 rounded-2xl border border-mata/10 bg-neblina/40 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-folha/40 hover:bg-white hover:shadow-card"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terra font-semibold text-white">{indice + 1}</span>
+                <div>
+                  <p className="font-semibold text-mata">{acao.titulo}</p>
+                  <p className="mt-1 text-sm leading-6 text-mata/75">{acao.porque}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-terra">Quando: {acao.quando}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-4 text-xs text-mata/55">
+          As quantidades de calcário e adubo dependem da cultura. Confirme as doses com um técnico agrícola ou com o Incaper.
+        </p>
+      </section>
+
+      {/* Nutrientes */}
+      <section className="rounded-[2rem] border border-mata/10 bg-white/90 p-6 md:p-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-display text-2xl text-mata">Como está cada item do solo</h2>
+            <p className="mt-1 text-sm text-mata/60">Verde está bom, amarelo merece atenção e vermelho precisa de correção.</p>
+          </div>
+          <div className="flex gap-3 text-xs text-mata/60">
+            {(["bom", "atencao", "ruim"] as Nivel[]).map((nivel) => (
+              <span key={nivel} className="flex items-center gap-1.5">
+                <span className={`h-2.5 w-2.5 rounded-full ${estiloNivel[nivel].barra}`} />
+                {estiloNivel[nivel].rotulo}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {nutrientes.map((item) => (
+            <article
+              key={item.nome}
+              className="group rounded-2xl border border-mata/10 bg-white p-4 transition duration-300 hover:-translate-y-0.5 hover:shadow-card"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-mata">
+                    {item.nome} {item.sigla && <span className="font-normal text-mata/45">({item.sigla})</span>}
+                  </p>
+                  {item.valor !== undefined && item.valor !== null && (
+                    <p className="text-sm text-mata/60">
+                      {nf.format(item.valor)} {item.unidade}
+                    </p>
+                  )}
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${estiloNivel[item.nivel].chip}`}>{item.classificacao}</span>
+              </div>
+              <div className="mt-3">
+                <Semaforo nivel={item.nivel} />
+              </div>
+              <p className="mt-3 text-sm leading-6 text-mata/70">{item.serve}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Detalhes técnicos */}
+      <details className="group rounded-[2rem] border border-mata/10 bg-white/80 p-6">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-mata">
+          Ver detalhes técnicos (para o agrônomo)
+          <span className="transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {tecnicos.map((item) => (
+            <div key={item.titulo} className="rounded-2xl bg-neblina/60 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-terra">{item.titulo}</p>
+              <p className="mt-1 font-display text-2xl text-mata">{item.valor}</p>
+              <p className="mt-1 text-xs leading-5 text-mata/60">{item.explica}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-2 text-sm leading-6 text-mata/75">
+          <p><strong>Calagem:</strong> {fertilidade.recomendacaoCalagem}</p>
+          <p><strong>Gessagem:</strong> {fertilidade.recomendacaoGessagem}</p>
+          <p><strong>Fósforo:</strong> {fertilidade.recomendacaoFosforo}</p>
+          <p><strong>Potássio:</strong> {fertilidade.recomendacaoPotassio}</p>
+          <p><strong>Matéria orgânica:</strong> {fertilidade.recomendacaoMateriaOrganica}</p>
+        </div>
+      </details>
+
+      {/* Próximo passo */}
+      <Link
+        to={`/recomendacoes?talhaoId=${fertilidade.talhaoId}`}
+        className="group flex flex-col items-start justify-between gap-4 rounded-[2rem] bg-mata p-6 text-white transition hover:bg-folha sm:flex-row sm:items-center md:p-8"
+      >
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Próximo passo</p>
+          <p className="mt-1 font-display text-2xl">Descubra o que plantar neste talhão</p>
+          <p className="mt-1 text-sm text-white/75">Com base neste resultado, na altitude e no que já foi plantado.</p>
+        </div>
+        <span className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-mata transition group-hover:translate-x-1">Ver sugestões →</span>
+      </Link>
+    </div>
+  );
 }

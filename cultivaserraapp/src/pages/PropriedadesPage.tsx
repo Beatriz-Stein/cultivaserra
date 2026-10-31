@@ -128,7 +128,7 @@ export function PropriedadesPage() {
                   {item.regiaoAgricolaNome ? ` · ${item.regiaoAgricolaNome}` : ""}
                 </p>
                 <p className="mt-1 text-sm text-mata/70">
-                  Área total: {formatarArea(item.areaTotal)} | Área cultivável: {formatarArea(item.areaCultivavel)}
+                  Tamanho: {formatarArea(item.areaTotal)}
                 </p>
               </div>
             </div>

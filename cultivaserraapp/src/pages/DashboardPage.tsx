@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { dashboardService } from "../services/dashboardService";
-import type { Dashboard, DashboardAlerta, SituacaoTalhao } from "../types/domain";
+import type { Dashboard, DashboardAlerta, DashboardTalhao } from "../types/domain";
 
 const LIMITE_ALERTAS = 5;
 
@@ -27,7 +27,7 @@ function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
     case "ALUMINIO": {
       const talhao = dashboard.talhoes.find((item) => item.talhaoId === alerta.talhaoId);
       return talhao?.ultimaAnaliseId
-        ? { rotulo: "Ver fertilidade", destino: `/analises-solo/${talhao.ultimaAnaliseId}/fertilidade` }
+        ? { rotulo: "Ver o solo", destino: `/analises-solo/${talhao.ultimaAnaliseId}/fertilidade` }
         : { rotulo: "Ver análises", destino: `/talhoes/${alerta.talhaoId}/analises-solo` };
     }
     case "EROSAO":
@@ -37,11 +37,72 @@ function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
   }
 }
 
-const estiloSituacao: Record<SituacaoTalhao, { rotulo: string; classe: string }> = {
-  OK: { rotulo: "Em dia", classe: "bg-folha/15 text-mata" },
-  ATENCAO: { rotulo: "Atenção", classe: "bg-amber-100 text-amber-800" },
-  SEM_ANALISE: { rotulo: "Sem análise", classe: "bg-mata/10 text-mata/70" },
-};
+/** Situação do solo do talhão em linguagem simples. */
+function estadoDoSolo(talhao: DashboardTalhao) {
+  if (talhao.situacao === "SEM_ANALISE") {
+    return { rotulo: "Sem análise", classe: "bg-mata/10 text-mata/70", explicacao: "Ainda não sabemos como está a terra. Cadastre a análise de solo." };
+  }
+  const acido = (talhao.ph != null && talhao.ph < 5.5) || (talhao.saturacaoBases != null && talhao.saturacaoBases < 50);
+  if (acido) {
+    return { rotulo: "Solo ácido", classe: "bg-amber-100 text-amber-800", explicacao: "Precisa de calcário antes do próximo plantio." };
+  }
+  if (talhao.situacao === "ATENCAO") {
+    return { rotulo: "Atenção", classe: "bg-amber-100 text-amber-800", explicacao: "Há avisos para este talhão. Veja a lista acima." };
+  }
+  return { rotulo: "Solo bom", classe: "bg-folha/15 text-mata", explicacao: "A terra está em boas condições para plantar." };
+}
+
+function ProximosPassos({ dashboard }: { dashboard: Dashboard }) {
+  const passos = [
+    { titulo: "Propriedade", feito: dashboard.totalPropriedades > 0, acao: "Cadastrar", destino: "/propriedades/nova" },
+    { titulo: "Talhões", feito: dashboard.totalTalhoes > 0, acao: "Dividir em talhões", destino: "/propriedades" },
+    { titulo: "Análise de solo", feito: dashboard.totalAnalises > 0, acao: "Enviar laudo", destino: "/propriedades" },
+    { titulo: "O que plantar", feito: dashboard.totalPlantiosAtivos > 0, acao: "Ver sugestões", destino: "/recomendacoes" },
+    { titulo: "Plantio", feito: dashboard.totalPlantiosAtivos > 0, acao: "Registrar plantio", destino: "/plantios/novo" },
+  ];
+  const proximo = passos.findIndex((passo) => !passo.feito);
+  if (proximo === -1) return null;
+
+  return (
+    <section className="rounded-3xl border border-folha/30 bg-white/90 p-5 md:p-6">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+        <h2 className="font-display text-xl text-mata">Seus próximos passos</h2>
+        <p className="text-sm text-mata/60">
+          {proximo} de {passos.length} concluídos
+        </p>
+      </div>
+      <ol className="mt-4 grid gap-2 sm:grid-cols-5">
+        {passos.map((passo, indice) => {
+          const atual = indice === proximo;
+          return (
+            <li key={passo.titulo}>
+              <Link
+                to={passo.destino}
+                className={`flex h-full flex-col gap-2 rounded-2xl border-2 p-3 transition duration-200 hover:-translate-y-0.5 ${
+                  passo.feito
+                    ? "border-transparent bg-folha/10 text-mata"
+                    : atual
+                      ? "border-folha bg-white text-mata shadow-card"
+                      : "border-transparent bg-neblina/50 text-mata/50 hover:text-mata"
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                    passo.feito ? "bg-folha text-white" : atual ? "bg-mata text-white" : "bg-mata/10"
+                  }`}
+                >
+                  {passo.feito ? "✓" : indice + 1}
+                </span>
+                <span className="text-sm font-semibold">{passo.titulo}</span>
+                {atual && <span className="text-xs font-semibold text-folha">{passo.acao} →</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 function Indicador({
   titulo,
@@ -149,6 +210,8 @@ export function DashboardPage() {
 
       {!carregando && dashboard && dashboard.totalPropriedades > 0 && (
         <div className="grid gap-6">
+          <ProximosPassos dashboard={dashboard} />
+
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <Indicador
               titulo="Plantios ativos"
@@ -184,10 +247,14 @@ export function DashboardPage() {
               destino="/propriedades"
             />
             <Indicador
-              titulo="Recomendações"
-              valor={String(dashboard.totalRecomendacoes)}
-              detalhe={dashboard.ultimaRecomendacao ? `Última em ${formatarData(dashboard.ultimaRecomendacao)}` : "Nenhuma gerada ainda"}
-              destino="/recomendacoes"
+              titulo="Próxima colheita"
+              valor={dashboard.proximasColheitas.length > 0 ? `${dashboard.proximasColheitas[0].diasParaColheita}d` : "—"}
+              detalhe={
+                dashboard.proximasColheitas.length > 0
+                  ? `${dashboard.proximasColheitas[0].culturaNome} em ${formatarData(dashboard.proximasColheitas[0].dataPrevisaoColheita)}`
+                  : "Nenhuma nos próximos 30 dias"
+              }
+              destino={dashboard.proximasColheitas.length > 0 ? `/plantios/${dashboard.proximasColheitas[0].plantioId}` : "/plantios"}
             />
           </div>
 
@@ -290,7 +357,7 @@ export function DashboardPage() {
                   {[
                     { rotulo: "Registrar novo plantio", destino: "/plantios/novo" },
                     { rotulo: "Importar laudo de solo (PDF)", destino: "/propriedades" },
-                    { rotulo: "Gerar recomendação de plantio", destino: "/recomendacoes/nova" },
+                    { rotulo: "Descobrir o que plantar", destino: "/recomendacoes" },
                     { rotulo: "Cadastrar nova propriedade", destino: "/propriedades/nova" },
                   ].map((atalho) => (
                     <Link
@@ -317,7 +384,7 @@ export function DashboardPage() {
                       to={`/analises-solo/${dashboard.ultimaAnalise.analiseId}/fertilidade`}
                       className="mt-4 inline-flex rounded-full bg-folha px-4 py-2 text-sm font-semibold text-white transition hover:bg-terra"
                     >
-                      Ver fertilidade
+                      Ver o resultado
                     </Link>
                   </>
                 ) : (
@@ -328,7 +395,7 @@ export function DashboardPage() {
           </div>
 
           <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-            <h2 className="font-display text-2xl text-mata">Situação dos talhões</h2>
+            <h2 className="font-display text-2xl text-mata">Seus talhões</h2>
             {dashboard.talhoes.length === 0 ? (
               <p className="mt-4 text-sm text-mata/70">
                 Nenhum talhão cadastrado.{" "}
@@ -338,44 +405,52 @@ export function DashboardPage() {
                 .
               </p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-mata/10 text-xs uppercase tracking-[0.12em] text-mata/50">
-                      <th className="py-3 pr-4 font-semibold">Talhão</th>
-                      <th className="py-3 pr-4 font-semibold">Área</th>
-                      <th className="py-3 pr-4 font-semibold">Última análise</th>
-                      <th className="py-3 pr-4 font-semibold">pH</th>
-                      <th className="py-3 pr-4 font-semibold">V%</th>
-                      <th className="py-3 pr-4 font-semibold">Situação</th>
-                      <th className="py-3" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dashboard.talhoes.map((talhao) => (
-                      <tr key={talhao.talhaoId} className="border-b border-mata/5 transition hover:bg-neblina/50">
-                        <td className="py-3 pr-4">
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {dashboard.talhoes.map((talhao) => {
+                  const solo = estadoDoSolo(talhao);
+                  return (
+                    <article
+                      key={talhao.talhaoId}
+                      className="flex flex-col gap-3 rounded-2xl border border-mata/10 bg-white p-4 transition duration-300 hover:-translate-y-0.5 hover:border-folha/40 hover:shadow-card"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
                           <p className="font-semibold text-mata">{talhao.talhaoNome}</p>
-                          <p className="text-xs text-mata/55">{talhao.propriedadeNome}</p>
-                        </td>
-                        <td className="py-3 pr-4 text-mata/80">{talhao.area ? `${formatarNumero(talhao.area)} ha` : "—"}</td>
-                        <td className="py-3 pr-4 text-mata/80">{formatarData(talhao.ultimaAnaliseData)}</td>
-                        <td className="py-3 pr-4 text-mata/80">{formatarNumero(talhao.ph)}</td>
-                        <td className="py-3 pr-4 text-mata/80">{talhao.saturacaoBases != null ? `${formatarNumero(talhao.saturacaoBases)}%` : "—"}</td>
-                        <td className="py-3 pr-4">
-                          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${estiloSituacao[talhao.situacao].classe}`}>
-                            {estiloSituacao[talhao.situacao].rotulo}
-                          </span>
-                        </td>
-                        <td className="py-3 text-right">
-                          <Link to={`/talhoes/${talhao.talhaoId}/analises-solo`} className="font-semibold text-terra hover:underline">
-                            Análises
+                          <p className="text-xs text-mata/55">
+                            {talhao.propriedadeNome}
+                            {talhao.area ? ` · ${formatarNumero(talhao.area)} ha` : ""}
+                          </p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${solo.classe}`}>{solo.rotulo}</span>
+                      </div>
+                      <p className="text-sm text-mata/70">{solo.explicacao}</p>
+                      {talhao.ultimaAnaliseData && <p className="text-xs text-mata/50">Análise de {formatarData(talhao.ultimaAnaliseData)}</p>}
+                      <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                        {talhao.ultimaAnaliseId ? (
+                          <Link
+                            to={`/analises-solo/${talhao.ultimaAnaliseId}/fertilidade`}
+                            className="rounded-full border border-mata/20 px-4 py-2 text-xs font-semibold text-mata transition hover:bg-mata hover:text-white"
+                          >
+                            Ver o solo
                           </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        ) : (
+                          <Link
+                            to={`/talhoes/${talhao.talhaoId}/analises-solo/nova`}
+                            className="rounded-full border border-mata/20 px-4 py-2 text-xs font-semibold text-mata transition hover:bg-mata hover:text-white"
+                          >
+                            Cadastrar análise
+                          </Link>
+                        )}
+                        <Link
+                          to={`/recomendacoes?talhaoId=${talhao.talhaoId}`}
+                          className="rounded-full bg-folha px-4 py-2 text-xs font-semibold text-white transition hover:bg-mata"
+                        >
+                          O que plantar
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

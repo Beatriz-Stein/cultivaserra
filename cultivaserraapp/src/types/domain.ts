@@ -286,3 +286,29 @@ export interface Plantio {
   ultimaOcorrencia?: PlantioOcorrencia;
   ocorrencias: PlantioOcorrencia[];
 }
+
+export interface SugestaoCultura {
+  culturaId: number;
+  culturaNome: string;
+  cicloDias?: number;
+  pontuacao: number;
+  nivel: "Muito indicada" | "Indicada" | "Possível com cuidados" | "Não indicada agora";
+  pontosPositivos: string[];
+  cuidados: string[];
+}
+
+export interface SugestaoPlantio {
+  talhaoId: number;
+  talhaoNome: string;
+  propriedadeNome: string;
+  municipioNome?: string;
+  altitude?: number;
+  declividade?: number;
+  irrigacao?: string;
+  dataAnalise?: string;
+  situacaoSolo: string;
+  ultimaCultura?: string;
+  culturaEmAndamento?: string;
+  preparoSolo: string[];
+  sugestoes: SugestaoCultura[];
+}

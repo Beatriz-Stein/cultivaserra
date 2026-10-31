@@ -1,32 +1,295 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { PageHeader } from "../components/PageHeader";
-import { recomendacaoService } from "../services/recomendacaoService";
-import type { RecomendacaoResultado } from "../types/domain";
+import { Link, useSearchParams } from "react-router-dom";
+import { propriedadeService } from "../services/propriedadeService";
+import { sugestaoPlantioService } from "../services/sugestaoPlantioService";
+import type { PropriedadeComTalhoes, SugestaoCultura, SugestaoPlantio } from "../types/domain";
+import { formatarData, mensagemDeErro } from "../utils/plantio";
+
+const estiloNivel: Record<SugestaoCultura["nivel"], { chip: string; barra: string }> = {
+  "Muito indicada": { chip: "bg-folha text-white", barra: "bg-folha" },
+  Indicada: { chip: "bg-folha/15 text-mata", barra: "bg-folha/70" },
+  "Possível com cuidados": { chip: "bg-amber-100 text-amber-800", barra: "bg-amber-400" },
+  "Não indicada agora": { chip: "bg-red-100 text-red-700", barra: "bg-red-400" },
+};
+
+function descreverCiclo(dias?: number) {
+  if (!dias) return null;
+  if (dias >= 365) return "Cultura perene (vários anos)";
+  const meses = Math.round(dias / 30);
+  return meses <= 1 ? `Colheita em cerca de ${dias} dias` : `Colheita em cerca de ${meses} meses`;
+}
+
+function CartaoSugestao({ sugestao, posicao, talhaoId, destaque }: { sugestao: SugestaoCultura; posicao: number; talhaoId: number; destaque: boolean }) {
+  const estilo = estiloNivel[sugestao.nivel];
+  const ciclo = descreverCiclo(sugestao.cicloDias);
+  const recomendavel = sugestao.nivel !== "Não indicada agora";
+  return (
+    <article
+      className={`flex flex-col rounded-[1.75rem] border bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-card ${
+        destaque ? "border-folha/40" : "border-mata/10"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-lg ${destaque ? "bg-mata text-white" : "bg-neblina text-mata"}`}>
+            {posicao}
+          </span>
+          <div>
+            <h3 className="font-display text-xl text-mata">{sugestao.culturaNome}</h3>
+            {ciclo && <p className="text-xs text-mata/55">{ciclo}</p>}
+          </div>
+        </div>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${estilo.chip}`}>{sugestao.nivel}</span>
+      </div>
+
+      <div className="mt-4">
+        <div className="flex justify-between text-xs text-mata/55">
+          <span>Compatibilidade com o talhão</span>
+          <span className="font-semibold text-mata">{sugestao.pontuacao}%</span>
+        </div>
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-neblina">
+          <div className={`h-full rounded-full transition-all duration-700 ${estilo.barra}`} style={{ width: `${sugestao.pontuacao}%` }} />
+        </div>
+      </div>
+
+      {sugestao.pontosPositivos.length > 0 && (
+        <ul className="mt-4 grid gap-1.5 text-sm text-mata/80">
+          {sugestao.pontosPositivos.map((texto) => (
+            <li key={texto} className="flex gap-2">
+              <span className="text-folha">✓</span>
+              {texto}
+            </li>
+          ))}
+        </ul>
+      )}
+      {sugestao.cuidados.length > 0 && (
+        <ul className="mt-3 grid gap-1.5 text-sm text-mata/80">
+          {sugestao.cuidados.map((texto) => (
+            <li key={texto} className="flex gap-2">
+              <span className="text-amber-600">!</span>
+              {texto}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {recomendavel && (
+        <Link
+          to={`/plantios/novo?talhaoId=${talhaoId}&culturaId=${sugestao.culturaId}`}
+          className={`mt-5 self-start rounded-full px-5 py-2.5 text-sm font-semibold transition ${
+            destaque ? "bg-folha text-white hover:bg-mata" : "border border-mata/20 text-mata hover:bg-neblina"
+          }`}
+        >
+          Planejar este plantio →
+        </Link>
+      )}
+    </article>
+  );
+}
+
+function Contexto({ dados }: { dados: SugestaoPlantio }) {
+  const soloAcido = dados.situacaoSolo.toLowerCase().includes("ácido");
+  const semAnalise = dados.situacaoSolo.toLowerCase().includes("sem análise");
+  const itens = [
+    { rotulo: "Município", valor: dados.municipioNome ?? "—" },
+    { rotulo: "Altitude", valor: dados.altitude ? `${Math.round(dados.altitude)} m` : "Não informada" },
+    { rotulo: "Irrigação", valor: dados.irrigacao ?? "Não informada" },
+    { rotulo: "Plantado antes", valor: dados.ultimaCultura ?? "Nada registrado" },
+  ];
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={`rounded-2xl p-4 ${semAnalise ? "bg-mata/5" : soloAcido ? "bg-amber-50" : "bg-folha/10"}`}>
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">Solo</p>
+        <p className={`mt-1 font-semibold ${soloAcido ? "text-amber-800" : "text-mata"}`}>{dados.situacaoSolo}</p>
+        {dados.dataAnalise && <p className="text-xs text-mata/55">Análise de {formatarData(dados.dataAnalise)}</p>}
+      </div>
+      {itens.map((item) => (
+        <div key={item.rotulo} className="rounded-2xl bg-neblina/60 p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">{item.rotulo}</p>
+          <p className="mt-1 font-semibold text-mata">{item.valor}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function RecomendacoesPage() {
-  const [items, setItems] = useState<RecomendacaoResultado[]>([]);
+  const [parametros, setParametros] = useSearchParams();
+  const [propriedades, setPropriedades] = useState<PropriedadeComTalhoes[]>([]);
+  const [carregandoTalhoes, setCarregandoTalhoes] = useState(true);
+  const [sugestao, setSugestao] = useState<SugestaoPlantio | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [mostrarTodas, setMostrarTodas] = useState(false);
+
+  const talhaoSelecionado = parametros.get("talhaoId");
 
   useEffect(() => {
-    void recomendacaoService.listar().then(setItems).catch(() => setItems([]));
+    propriedadeService
+      .listarMinhasComTalhoes()
+      .then((dados) => {
+        setPropriedades(dados);
+        const todos = dados.flatMap((propriedade) => propriedade.talhoes);
+        if (!talhaoSelecionado && todos.length === 1) {
+          setParametros({ talhaoId: String(todos[0].id) }, { replace: true });
+        }
+      })
+      .catch(() => setErro("Não foi possível carregar seus talhões."))
+      .finally(() => setCarregandoTalhoes(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!talhaoSelecionado) {
+      setSugestao(null);
+      return;
+    }
+    setCarregando(true);
+    setErro(null);
+    setMostrarTodas(false);
+    sugestaoPlantioService
+      .sugerir(Number(talhaoSelecionado))
+      .then(setSugestao)
+      .catch((falha) => setErro(mensagemDeErro(falha, "Não foi possível gerar as sugestões para este talhão.")))
+      .finally(() => setCarregando(false));
+  }, [talhaoSelecionado]);
+
+  const totalTalhoes = propriedades.reduce((total, propriedade) => total + propriedade.talhoes.length, 0);
+  const melhores = sugestao?.sugestoes.slice(0, 3) ?? [];
+  const demais = sugestao?.sugestoes.slice(3) ?? [];
+
   return (
-    <div>
-      <PageHeader title="Recomendações" subtitle="Veja os cenários já gerados e inicie novas análises de rotação." />
-      <div className="mb-4 flex justify-end">
-        <Link className="rounded-full bg-folha px-5 py-3 text-sm font-semibold text-white" to="/recomendacoes/nova">
-          Gerar recomendação
-        </Link>
+    <div className="grid gap-8">
+      <div>
+        <h1 className="font-display text-3xl text-mata md:text-4xl">O que plantar?</h1>
+        <p className="mt-2 max-w-2xl text-mata/70">
+          Escolha um talhão. O sistema compara o solo, a altitude, a água e o que já foi plantado ali para indicar as culturas mais adequadas.
+        </p>
       </div>
-      <div className="grid gap-4">
-        {items.map((item, index) => (
-          <div key={`${item.talhaoId}-${index}`} className="rounded-3xl border border-mata/10 p-5">
-            <h3 className="font-display text-2xl text-mata">{item.talhaoNome}</h3>
-            <p className="text-sm text-mata/70">Gerada em {new Date(item.dataGeracao).toLocaleString("pt-BR")}</p>
+
+      <section>
+        <p className="mb-3 text-sm font-semibold text-mata">1. Escolha o talhão</p>
+        {carregandoTalhoes && <div className="h-28 animate-pulse rounded-3xl bg-mata/5" />}
+
+        {!carregandoTalhoes && totalTalhoes === 0 && (
+          <div className="rounded-3xl border border-dashed border-mata/20 bg-white/80 p-6 text-sm text-mata/70">
+            Você ainda não tem talhões cadastrados.{" "}
+            <Link to="/propriedades" className="font-semibold text-terra hover:underline">
+              Cadastre uma propriedade e seus talhões
+            </Link>{" "}
+            para receber sugestões.
           </div>
-        ))}
-      </div>
+        )}
+
+        <div className="grid gap-5">
+          {propriedades
+            .filter((propriedade) => propriedade.talhoes.length > 0)
+            .map((propriedade) => (
+              <div key={propriedade.id}>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-mata/50">{propriedade.nome}</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {propriedade.talhoes.map((talhao) => {
+                    const ativo = String(talhao.id) === talhaoSelecionado;
+                    return (
+                      <button
+                        key={talhao.id}
+                        type="button"
+                        onClick={() => setParametros({ talhaoId: String(talhao.id) })}
+                        aria-pressed={ativo}
+                        className={`rounded-2xl border-2 p-4 text-left transition duration-200 hover:-translate-y-0.5 ${
+                          ativo ? "border-mata bg-mata text-white shadow-card" : "border-mata/10 bg-white text-mata hover:border-folha/50"
+                        }`}
+                      >
+                        <p className="font-semibold">{talhao.nome}</p>
+                        <p className={`text-xs ${ativo ? "text-white/70" : "text-mata/55"}`}>
+                          {talhao.area ? `${talhao.area} ha` : "Área não informada"}
+                          {talhao.culturaAtual ? ` · com ${talhao.culturaAtual}` : ""}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+        </div>
+      </section>
+
+      {erro && <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">{erro}</div>}
+
+      {carregando && (
+        <div className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="h-64 animate-pulse rounded-[1.75rem] bg-mata/5" />
+          ))}
+        </div>
+      )}
+
+      {!carregando && sugestao && (
+        <>
+          <section className="grid gap-4">
+            <p className="text-sm font-semibold text-mata">
+              2. Conheça o talhão <span className="font-normal text-mata/60">— {sugestao.talhaoNome}, {sugestao.propriedadeNome}</span>
+            </p>
+            <Contexto dados={sugestao} />
+            {sugestao.culturaEmAndamento && (
+              <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                Este talhão está com <strong>{sugestao.culturaEmAndamento}</strong> em andamento. As sugestões abaixo são para o próximo plantio.
+              </p>
+            )}
+          </section>
+
+          {sugestao.preparoSolo.length > 0 && (
+            <section className="rounded-[1.75rem] border border-amber-200 bg-amber-50/80 p-5">
+              <p className="font-semibold text-amber-900">Antes de plantar</p>
+              <ul className="mt-2 grid gap-1.5 text-sm text-amber-900/90">
+                {sugestao.preparoSolo.map((passo) => (
+                  <li key={passo} className="flex gap-2">
+                    <span>•</span>
+                    {passo}
+                  </li>
+                ))}
+              </ul>
+              {sugestao.dataAnalise && (
+                <Link to={`/talhoes/${sugestao.talhaoId}/fertilidade`} className="mt-3 inline-block text-sm font-semibold text-amber-900 underline">
+                  Ver o resultado completo do solo
+                </Link>
+              )}
+            </section>
+          )}
+
+          <section className="grid gap-4">
+            <p className="text-sm font-semibold text-mata">3. Melhores opções para este talhão</p>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {melhores.map((item, indice) => (
+                <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={sugestao.talhaoId} destaque={indice === 0} />
+              ))}
+            </div>
+
+            {demais.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMostrarTodas((atual) => !atual)}
+                  className="self-start text-sm font-semibold text-terra hover:underline"
+                >
+                  {mostrarTodas ? "Esconder outras opções" : `Ver outras ${demais.length} opções`}
+                </button>
+                {mostrarTodas && (
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {demais.map((item, indice) => (
+                      <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 4} talhaoId={sugestao.talhaoId} destaque={false} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <p className="text-xs text-mata/55">
+            Sugestões de apoio à decisão, baseadas em regras agronômicas gerais. Para doses de adubo e escolha de variedades, consulte um técnico agrícola.
+          </p>
+        </>
+      )}
     </div>
   );
 }

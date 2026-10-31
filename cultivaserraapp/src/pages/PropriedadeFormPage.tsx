@@ -13,19 +13,13 @@ const hectaresOpcional = z.preprocess((valor) => {
   return typeof valor === "string" ? valor.replace(",", ".") : valor;
 }, z.coerce.number({ invalid_type_error: "Use apenas números. Ex.: 12,5" }).positive("Informe um valor maior que zero.").optional());
 
-const schema = z
-  .object({
-    nome: z.string().trim().min(3, "Informe o nome da propriedade (mínimo 3 letras)."),
-    municipioId: z.string().min(1, "Escolha o município."),
-    localizacao: z.string().optional(),
-    areaTotal: hectaresOpcional,
-    areaCultivavel: hectaresOpcional,
-    observacoes: z.string().optional(),
-  })
-  .refine((dados) => !dados.areaTotal || !dados.areaCultivavel || dados.areaCultivavel <= dados.areaTotal, {
-    message: "A área de plantio não pode ser maior que a área total.",
-    path: ["areaCultivavel"],
-  });
+const schema = z.object({
+  nome: z.string().trim().min(3, "Informe o nome da propriedade (mínimo 3 letras)."),
+  municipioId: z.string().min(1, "Escolha o município."),
+  localizacao: z.string().optional(),
+  areaTotal: hectaresOpcional,
+  observacoes: z.string().optional(),
+});
 
 type FormValues = z.infer<typeof schema>;
 
@@ -118,7 +112,6 @@ export function PropriedadeFormPage() {
         municipioId: Number(valores.municipioId),
         localizacao: valores.localizacao?.trim() || undefined,
         areaTotal: valores.areaTotal,
-        areaCultivavel: valores.areaCultivavel,
         observacoes: valores.observacoes?.trim() || undefined,
       });
       setSalva(criada);
@@ -142,7 +135,7 @@ export function PropriedadeFormPage() {
 
       <div className="mb-8">
         <h1 className="font-display text-3xl text-mata md:text-4xl">Nova propriedade</h1>
-        <p className="mt-2 max-w-2xl text-mata/70">Leva menos de um minuto. Só o nome e o município são obrigatórios — o resto você completa depois.</p>
+        <p className="mt-2 max-w-2xl text-mata/70">Preencha os dados abaixo para cadastrar seu sítio ou fazenda.</p>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -196,30 +189,17 @@ export function PropriedadeFormPage() {
             </div>
           </Secao>
 
-          <Secao numero={2} titulo="Tamanho" descricao="Em hectares. Se não souber agora, pode deixar em branco.">
-            <div className="grid gap-5 md:grid-cols-2">
-              <div>
-                <label className={rotulo} htmlFor="areaTotal">
-                  Área total
-                </label>
-                <div className="relative">
-                  <input id="areaTotal" inputMode="decimal" placeholder="Ex.: 12,5" className={`${campo} pr-12`} {...register("areaTotal")} />
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-mata/45">ha</span>
-                </div>
-                <p className="mt-1.5 text-xs text-mata/55">Tudo: lavoura, mata, pasto, casa e estradas.</p>
-                <ErroCampo mensagem={errors.areaTotal?.message} />
+          <Secao numero={2} titulo="Tamanho" descricao="Quantos hectares tem a propriedade.">
+            <div className="md:w-1/2">
+              <label className={rotulo} htmlFor="areaTotal">
+                Hectares
+              </label>
+              <div className="relative">
+                <input id="areaTotal" inputMode="decimal" placeholder="Ex.: 12,5" className={`${campo} pr-12`} {...register("areaTotal")} />
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-mata/45">ha</span>
               </div>
-              <div>
-                <label className={rotulo} htmlFor="areaCultivavel">
-                  Área de plantio
-                </label>
-                <div className="relative">
-                  <input id="areaCultivavel" inputMode="decimal" placeholder="Ex.: 8" className={`${campo} pr-12`} {...register("areaCultivavel")} />
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-mata/45">ha</span>
-                </div>
-                <p className="mt-1.5 text-xs text-mata/55">Só a parte usada (ou que pode ser usada) para plantar.</p>
-                <ErroCampo mensagem={errors.areaCultivavel?.message} />
-              </div>
+              <p className="mt-1.5 text-xs text-mata/55">1 hectare = 10.000 m², mais ou menos um campo de futebol.</p>
+              <ErroCampo mensagem={errors.areaTotal?.message} />
             </div>
           </Secao>
 

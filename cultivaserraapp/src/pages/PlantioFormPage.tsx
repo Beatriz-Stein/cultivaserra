@@ -99,6 +99,12 @@ export function PlantioFormPage() {
         } else if (propriedadesData.length === 1) {
           setValue("propriedadeId", String(propriedadesData[0].id));
         }
+
+        // Vindo de uma sugestão de "O que plantar?" (?culturaId=)
+        const culturaInicial = parametros.get("culturaId");
+        if (culturaInicial && culturasData.some((cultura) => String(cultura.id) === culturaInicial)) {
+          setValue("culturaId", culturaInicial);
+        }
       })
       .catch(() => ativo && setErro("Não foi possível carregar os dados do formulário."))
       .finally(() => ativo && setCarregando(false));
