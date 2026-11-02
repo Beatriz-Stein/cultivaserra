@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { plantioService } from "../services/plantioService";
 import type { Plantio } from "../types/domain";
+import { fotoDaCultura } from "../utils/culturas";
 import { estiloStatusPlantio, formatarData, situacaoDoPlantio } from "../utils/plantio";
 
 type Filtro = "ATIVOS" | "PLANEJADO" | "ENCERRADOS" | "TODOS";
@@ -16,22 +17,31 @@ const filtros: Array<{ valor: Filtro; rotulo: string; aceita: (plantio: Plantio)
 
 function CartaoPlantio({ plantio }: { plantio: Plantio }) {
   const atrasado = plantio.colheitaAtrasada;
+  const foto = fotoDaCultura(plantio.culturaNome);
   return (
     <Link
       to={`/plantios/${plantio.id}`}
-      className="group flex flex-col rounded-3xl border border-mata/10 bg-white/90 p-5 transition duration-300 hover:-translate-y-1 hover:border-folha/40 hover:shadow-card"
+      className="group flex flex-col overflow-hidden rounded-lg border border-mata/10 bg-white transition duration-300 hover:border-folha/40"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-display text-2xl text-mata">{plantio.culturaNome}</h3>
-          <p className="text-sm text-mata/65">
+      <div className="relative flex min-h-[132px] items-end justify-between gap-3 overflow-hidden bg-mata p-5 pt-10">
+        {foto && (
+          <>
+            <img src={foto} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/0" />
+          </>
+        )}
+        <div className="relative min-w-0">
+          <h3 className="font-semibold text-2xl text-white">{plantio.culturaNome}</h3>
+          <p className="truncate text-sm text-white/80">
             {plantio.talhaoNome} · {plantio.propriedadeNome}
           </p>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${estiloStatusPlantio[plantio.status]}`}>
+        <span className={`relative shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${estiloStatusPlantio[plantio.status]}`}>
           {plantio.statusDescricao}
         </span>
       </div>
+
+      <div className="flex flex-1 flex-col p-5 pt-0">
 
       {plantio.progresso !== undefined && plantio.progresso !== null && (
         <div className="mt-5">
@@ -57,6 +67,7 @@ function CartaoPlantio({ plantio }: { plantio: Plantio }) {
       </p>
 
       <span className="mt-4 text-sm font-semibold text-terra transition group-hover:translate-x-1">Acompanhar →</span>
+      </div>
     </Link>
   );
 }
@@ -107,7 +118,7 @@ export function PlantiosPage() {
                 aria-selected={ativo}
                 onClick={() => setFiltro(item.valor)}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                  ativo ? "bg-mata text-white" : "bg-white text-mata/70 hover:bg-neblina hover:text-mata"
+                  ativo ? "bg-mata text-white" : "bg-white text-mata/70 hover:bg-[#f3f2ee] hover:text-mata"
                 }`}
               >
                 {item.rotulo} <span className={ativo ? "text-white/70" : "text-mata/40"}>({quantidade})</span>
@@ -117,7 +128,7 @@ export function PlantiosPage() {
         </div>
         <Link
           to="/plantios/novo"
-          className="rounded-full bg-folha px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-mata"
+          className="rounded-full bg-mata px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-folha"
         >
           + Novo plantio
         </Link>
@@ -126,13 +137,13 @@ export function PlantiosPage() {
       {carregando && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="h-56 animate-pulse rounded-3xl bg-mata/5" />
+            <div key={item} className="h-56 animate-pulse rounded-lg bg-mata/5" />
           ))}
         </div>
       )}
 
       {!carregando && erro && (
-        <div className="flex flex-col items-start gap-3 rounded-3xl bg-red-50 p-5 text-sm text-red-700">
+        <div className="flex flex-col items-start gap-3 rounded-lg bg-red-50 p-5 text-sm text-red-700">
           {erro}
           <button type="button" onClick={carregar} className="rounded-full bg-red-700 px-4 py-2 font-semibold text-white">
             Tentar novamente
@@ -141,19 +152,19 @@ export function PlantiosPage() {
       )}
 
       {!carregando && !erro && plantios.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-mata/20 p-8 text-center">
-          <h2 className="font-display text-2xl text-mata">Nenhum plantio registrado</h2>
+        <div className="rounded-lg border border-dashed border-mata/20 bg-white p-8 text-center">
+          <h2 className="font-semibold text-2xl text-mata">Nenhum plantio registrado</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-mata/65">
             Registre o que foi plantado em cada talhão para acompanhar o crescimento, anotar adubações, irrigações e pragas, e saber quando colher.
           </p>
-          <Link to="/plantios/novo" className="mt-5 inline-flex rounded-full bg-folha px-6 py-3 text-sm font-semibold text-white hover:bg-mata">
+          <Link to="/plantios/novo" className="mt-5 inline-flex rounded-full bg-mata px-6 py-3 text-sm font-semibold text-white hover:bg-folha">
             Registrar primeiro plantio
           </Link>
         </div>
       )}
 
       {!carregando && !erro && plantios.length > 0 && visiveis.length === 0 && (
-        <p className="rounded-3xl border border-mata/10 p-6 text-sm text-mata/65">Nenhum plantio nesta categoria.</p>
+        <p className="rounded-lg border border-mata/10 bg-white p-6 text-sm text-mata/65">Nenhum plantio nesta categoria.</p>
       )}
 
       {!carregando && !erro && visiveis.length > 0 && (

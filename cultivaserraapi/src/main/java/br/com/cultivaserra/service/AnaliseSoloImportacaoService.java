@@ -23,6 +23,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -53,11 +55,18 @@ public class AnaliseSoloImportacaoService {
             throw new RegraNegocioException("O talhão informado não pertence à propriedade informada.");
         }
 
-        String json = openAiAnaliseSoloService.extrairJsonDoPdf(arquivo);
+        String json = openAiAnaliseSoloService.extrairJsonDoPdf(arquivo, talhao.getNome());
         AnaliseSoloChatGptResponseDTO dadosExtraidos = converterJson(json);
         validarDataAnalise(dadosExtraidos.data());
 
-        AnaliseSolo analise = analiseSoloRepository.saveAndFlush(criarAnalise(talhao, dadosExtraidos));
+        AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos);
+        List<String> avisos = new ArrayList<>(LeituraLaudoValidador.revisar(nova));
+        if (dadosExtraidos.totalAmostras() != null && dadosExtraidos.totalAmostras() > 1) {
+            String amostra = nova.getReferenciaCliente() == null ? "a primeira amostra" : "a amostra \"" + nova.getReferenciaCliente() + "\"";
+            avisos.add(0, "O laudo tem " + dadosExtraidos.totalAmostras() + " amostras e usamos " + amostra
+                    + ". Se não for a deste talhão, troque os números pelos da amostra certa.");
+        }
+        AnaliseSolo analise = analiseSoloRepository.saveAndFlush(nova);
         CaminhoArquivo caminhoArquivo = montarCaminhoArquivo(usuario, propriedade, talhao, dadosExtraidos.data());
 
         try {
@@ -76,7 +85,8 @@ public class AnaliseSoloImportacaoService {
         return new AnaliseSoloImportacaoResponseDTO(
                 "Análise de solo importada com sucesso.",
                 analise.getId(),
-                caminhoArquivo.caminhoRelativo()
+                caminhoArquivo.caminhoRelativo(),
+                avisos
         );
     }
 
@@ -100,7 +110,7 @@ public class AnaliseSoloImportacaoService {
         try {
             return objectMapper.readValue(json, AnaliseSoloChatGptResponseDTO.class);
         } catch (JsonProcessingException ex) {
-            throw new RegraNegocioException("O ChatGPT retornou JSON inválido.");
+            throw new RegraNegocioException("A leitura do laudo voltou em um formato inesperado. Tente de novo.");
         }
     }
 
@@ -135,6 +145,10 @@ public class AnaliseSoloImportacaoService {
                 .aluminio(quimica != null ? quimica.aluminio() : null)
                 .hAl(quimica != null ? quimica.hidrogenioAluminio() : null)
                 .materiaOrganica(quimica != null ? quimica.materiaOrganica() : null)
+                .enxofre(quimica != null ? quimica.enxofre() : null)
+                .pRem(quimica != null ? quimica.pRem() : null)
+                .textura(dados.textura())
+                .profundidade(dados.profundidade())
                 .somaBases(indices != null ? indices.somaBases() : null)
                 .ctcEfetiva(indices != null ? indices.ctcEfetiva() : null)
                 .ctcTotal(indices != null ? indices.ctcPotencial() : null)

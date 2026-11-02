@@ -72,7 +72,7 @@ function Anel({ valor, nivel }: { valor: number; nivel: Nivel }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-display text-4xl text-mata">{Math.round(valor)}</span>
+        <span className="font-semibold text-4xl text-mata">{Math.round(valor)}</span>
         <span className="text-xs text-mata/55">de 100</span>
       </div>
     </div>
@@ -174,13 +174,13 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
   return (
     <div className="grid gap-6">
       {/* Resumo */}
-      <section className="flex flex-col items-center gap-6 rounded-[2rem] border border-mata/10 bg-white/90 p-6 text-center shadow-card sm:flex-row sm:text-left md:p-8">
+      <section className="flex flex-col items-center gap-6 rounded-lg border border-mata/10 bg-white p-6 text-center sm:flex-row sm:text-left md:p-8">
         <Anel valor={fertilidade.indiceFertilidade} nivel={geral} />
         <div>
           <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${estiloNivel[geral].chip}`}>
             {fertilidade.classificacaoIndiceFertilidade}
           </span>
-          <h2 className="mt-3 font-display text-2xl text-mata md:text-3xl">{frase}</h2>
+          <h2 className="mt-3 text-xl font-semibold text-mata md:text-2xl">{frase}</h2>
           <p className="mt-2 text-sm text-mata/65">
             Nota de fertilidade calculada a partir da análise de {formatarData(fertilidade.dataAnalise)}. Quanto mais perto de 100, melhor.
           </p>
@@ -188,11 +188,11 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
       </section>
 
       {/* O que fazer */}
-      <section className="rounded-[2rem] border border-mata/10 bg-white/90 p-6 md:p-8">
-        <h2 className="font-display text-2xl text-mata">O que fazer antes de plantar</h2>
+      <section className="rounded-lg border border-mata/10 bg-white p-6 md:p-8">
+        <h2 className="font-semibold text-2xl text-mata">O que fazer antes de plantar</h2>
         {acoes.length === 0 ? (
-          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-folha/10 p-5 text-mata">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-folha text-white">✓</span>
+          <div className="mt-4 flex items-center gap-3 rounded-lg bg-folha/10 p-5 text-mata">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mata text-white">✓</span>
             Nenhuma correção urgente. Mantenha a adubação de manutenção indicada para a cultura.
           </div>
         ) : (
@@ -200,13 +200,13 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
             {acoes.map((acao, indice) => (
               <li
                 key={acao.titulo}
-                className="flex gap-4 rounded-2xl border border-mata/10 bg-neblina/40 p-5 transition duration-300 hover:-translate-y-0.5 hover:border-folha/40 hover:bg-white hover:shadow-card"
+                className="flex gap-4 rounded-lg border border-mata/10 bg-[#f3f2ee] p-5 transition duration-300 hover:border-folha/40 hover:bg-white"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terra font-semibold text-white">{indice + 1}</span>
                 <div>
                   <p className="font-semibold text-mata">{acao.titulo}</p>
                   <p className="mt-1 text-sm leading-6 text-mata/75">{acao.porque}</p>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-terra">Quando: {acao.quando}</p>
+                  <p className="mt-2 text-xs font-semibold text-terra">Quando: {acao.quando}</p>
                 </div>
               </li>
             ))}
@@ -218,10 +218,10 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
       </section>
 
       {/* Nutrientes */}
-      <section className="rounded-[2rem] border border-mata/10 bg-white/90 p-6 md:p-8">
+      <section className="rounded-lg border border-mata/10 bg-white p-6 md:p-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="font-display text-2xl text-mata">Como está cada item do solo</h2>
+            <h2 className="font-semibold text-2xl text-mata">Como está cada item do solo</h2>
             <p className="mt-1 text-sm text-mata/60">Verde está bom, amarelo merece atenção e vermelho precisa de correção.</p>
           </div>
           <div className="flex gap-3 text-xs text-mata/60">
@@ -237,7 +237,7 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
           {nutrientes.map((item) => (
             <article
               key={item.nome}
-              className="group rounded-2xl border border-mata/10 bg-white p-4 transition duration-300 hover:-translate-y-0.5 hover:shadow-card"
+              className="group rounded-lg border border-mata/10 bg-white p-4 transition duration-300"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -262,16 +262,16 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
       </section>
 
       {/* Detalhes técnicos */}
-      <details className="group rounded-[2rem] border border-mata/10 bg-white/80 p-6">
+      <details className="group rounded-lg border border-mata/10 bg-white/80 p-6">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-mata">
           Ver detalhes técnicos (para o agrônomo)
           <span className="transition-transform group-open:rotate-180">⌄</span>
         </summary>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {tecnicos.map((item) => (
-            <div key={item.titulo} className="rounded-2xl bg-neblina/60 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-terra">{item.titulo}</p>
-              <p className="mt-1 font-display text-2xl text-mata">{item.valor}</p>
+            <div key={item.titulo} className="rounded-lg bg-[#f3f2ee] p-4">
+              <p className="text-xs font-semibold text-terra">{item.titulo}</p>
+              <p className="mt-1 font-semibold text-2xl text-mata">{item.valor}</p>
               <p className="mt-1 text-xs leading-5 text-mata/60">{item.explica}</p>
             </div>
           ))}
@@ -288,11 +288,11 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
       {/* Próximo passo */}
       <Link
         to={`/recomendacoes?talhaoId=${fertilidade.talhaoId}`}
-        className="group flex flex-col items-start justify-between gap-4 rounded-[2rem] bg-mata p-6 text-white transition hover:bg-folha sm:flex-row sm:items-center md:p-8"
+        className="group flex flex-col items-start justify-between gap-4 rounded-lg bg-mata p-6 text-white transition hover:bg-folha sm:flex-row sm:items-center md:p-8"
       >
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Próximo passo</p>
-          <p className="mt-1 font-display text-2xl">Descubra o que plantar neste talhão</p>
+          <p className="text-xs font-semibold text-white/60">Próximo passo</p>
+          <p className="mt-1 font-semibold text-2xl">Descubra o que plantar neste talhão</p>
           <p className="mt-1 text-sm text-white/75">Com base neste resultado, na altitude e no que já foi plantado.</p>
         </div>
         <span className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-mata transition group-hover:translate-x-1">Ver sugestões →</span>

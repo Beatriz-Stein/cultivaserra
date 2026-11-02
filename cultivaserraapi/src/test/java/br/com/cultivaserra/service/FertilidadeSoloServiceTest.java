@@ -39,7 +39,7 @@ class FertilidadeSoloServiceTest {
                 .calcio(new BigDecimal("2.00"))
                 .magnesio(new BigDecimal("1.00"))
                 .potassio(new BigDecimal("391.00"))
-                .sodio(new BigDecimal("0.50"))
+                .sodio(new BigDecimal("115.00")) // mg/dm³ = 0,5 cmolc/dm³
                 .hAl(new BigDecimal("4.50"))
                 .aluminio(new BigDecimal("0.50"))
                 .build();
@@ -53,6 +53,26 @@ class FertilidadeSoloServiceTest {
         assertThat(response.saturacaoBases()).isEqualByComparingTo("50.00");
         assertThat(response.saturacaoAluminio()).isEqualByComparingTo("10.00");
         verify(talhaoService).obterEntidadeDoUsuario(10L);
+    }
+
+    @Test
+    void deveCalcularVComoNoLaudoDoIncaperComSodioEmMgPorDm3() {
+        // Valores de um laudo real do Incaper, que informa V = 28%. Antes da correção, o sódio (15 mg/dm³)
+        // entrava como se fosse cmolc/dm³ e o sistema calculava V perto de 77%, dispensando o calcário.
+        AnaliseSolo analise = analisePadrao()
+                .calcio(new BigDecimal("1.2"))
+                .magnesio(new BigDecimal("0.6"))
+                .potassio(new BigDecimal("73"))
+                .sodio(new BigDecimal("15"))
+                .hAl(new BigDecimal("5.1"))
+                .aluminio(new BigDecimal("1.1"))
+                .build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analise));
+
+        FertilidadeSoloResponse response = service.calcular(1L);
+
+        assertThat(response.somaBases()).isEqualByComparingTo("2.05");
+        assertThat(response.saturacaoBases()).isBetween(new BigDecimal("27"), new BigDecimal("30"));
     }
 
     @Test

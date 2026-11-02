@@ -57,4 +57,8 @@ public class Propriedade extends BaseTimeEntity {
 
     @Column(columnDefinition = "TEXT")
     private String observacoes;
+
+    /** "sugerida:<chave>" ou data URL da foto enviada pelo produtor. */
+    @Column(columnDefinition = "MEDIUMTEXT")
+    private String foto;
 }

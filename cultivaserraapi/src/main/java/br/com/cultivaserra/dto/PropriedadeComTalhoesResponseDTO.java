@@ -17,6 +17,7 @@ public record PropriedadeComTalhoesResponseDTO(
         BigDecimal altitude,
         BigDecimal declividade,
         String observacoes,
+        String foto,
         List<TalhaoResumoResponseDTO> talhoes
 ) {
 }

@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PageHeader } from "../components/PageHeader";
+import fotoLavoura from "../images/lavoura-cafe.jpg";
 import { dashboardService } from "../services/dashboardService";
-import type { Dashboard, DashboardAlerta, DashboardTalhao } from "../types/domain";
-
-const LIMITE_ALERTAS = 5;
+import { propriedadeService } from "../services/propriedadeService";
+import type { Dashboard, DashboardAlerta, DashboardTalhao, Propriedade } from "../types/domain";
+import { fotoDaCultura } from "../utils/culturas";
+import { fotoDaPropriedade } from "../utils/propriedades";
 
 const formatoNumero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-
-function formatarNumero(valor?: number | null) {
-  return valor === undefined || valor === null ? "—" : formatoNumero.format(valor);
-}
+const cartao = "rounded-lg border border-black/10 bg-white";
 
 function formatarData(data?: string | null) {
   if (!data) return "—";
@@ -18,11 +16,20 @@ function formatarData(data?: string | null) {
   return `${dia}/${mes}/${ano}`;
 }
 
+function formatarRegiao(nome?: string) {
+  if (!nome) return "";
+  return nome
+    .toLowerCase()
+    .split("_")
+    .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
+    .join(" ");
+}
+
 function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
   switch (alerta.tipo) {
     case "SEM_ANALISE":
     case "ANALISE_ANTIGA":
-      return { rotulo: "Registrar análise", destino: `/talhoes/${alerta.talhaoId}/analises-solo/nova` };
+      return { rotulo: "Cadastrar análise", destino: `/talhoes/${alerta.talhaoId}/analises-solo/nova` };
     case "CALAGEM":
     case "ALUMINIO": {
       const talhao = dashboard.talhoes.find((item) => item.talhaoId === alerta.talhaoId);
@@ -37,152 +44,321 @@ function acaoDoAlerta(alerta: DashboardAlerta, dashboard: Dashboard) {
   }
 }
 
-/** Situação do solo do talhão em linguagem simples. */
+/** Situação do solo do talhão em linguagem simples, com a referência de bom/ruim. */
 function estadoDoSolo(talhao: DashboardTalhao) {
   if (talhao.situacao === "SEM_ANALISE") {
-    return { rotulo: "Sem análise", classe: "bg-mata/10 text-mata/70", explicacao: "Ainda não sabemos como está a terra. Cadastre a análise de solo." };
+    return { rotulo: "Sem análise", texto: "Ainda não sabemos como está a terra.", ponto: "bg-mata/30", chip: "bg-black/5 text-mata/70" };
   }
   const acido = (talhao.ph != null && talhao.ph < 5.5) || (talhao.saturacaoBases != null && talhao.saturacaoBases < 50);
   if (acido) {
-    return { rotulo: "Solo ácido", classe: "bg-amber-100 text-amber-800", explicacao: "Precisa de calcário antes do próximo plantio." };
+    return { rotulo: "Solo ácido", texto: "Precisa de calcário antes do próximo plantio.", ponto: "bg-amber-500", chip: "bg-amber-50 text-amber-800" };
   }
   if (talhao.situacao === "ATENCAO") {
-    return { rotulo: "Atenção", classe: "bg-amber-100 text-amber-800", explicacao: "Há avisos para este talhão. Veja a lista acima." };
+    return { rotulo: "Atenção", texto: "Solo bom, mas há avisos para este talhão.", ponto: "bg-amber-500", chip: "bg-amber-50 text-amber-800" };
   }
-  return { rotulo: "Solo bom", classe: "bg-folha/15 text-mata", explicacao: "A terra está em boas condições para plantar." };
+  return { rotulo: "Solo bom", texto: "A terra está em boas condições.", ponto: "bg-folha", chip: "bg-folha/10 text-mata" };
 }
 
-function ProximosPassos({ dashboard }: { dashboard: Dashboard }) {
-  const passos = [
-    { titulo: "Propriedade", feito: dashboard.totalPropriedades > 0, acao: "Cadastrar", destino: "/propriedades/nova" },
-    { titulo: "Talhões", feito: dashboard.totalTalhoes > 0, acao: "Dividir em talhões", destino: "/propriedades" },
-    { titulo: "Análise de solo", feito: dashboard.totalAnalises > 0, acao: "Enviar laudo", destino: "/propriedades" },
-    { titulo: "O que plantar", feito: dashboard.totalPlantiosAtivos > 0, acao: "Ver sugestões", destino: "/recomendacoes" },
-    { titulo: "Plantio", feito: dashboard.totalPlantiosAtivos > 0, acao: "Registrar plantio", destino: "/plantios/novo" },
-  ];
-  const proximo = passos.findIndex((passo) => !passo.feito);
-  if (proximo === -1) return null;
+function textoDoPlantio(talhao: DashboardTalhao) {
+  const dias = talhao.diasParaColheita;
+  if (dias == null) return "em andamento";
+  if (dias < 0) return `colheita atrasada há ${-dias} ${dias === -1 ? "dia" : "dias"}`;
+  if (dias === 0) return "colheita prevista para hoje";
+  if (dias > 365) return "cultura perene";
+  return `colheita em ${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
 
+type Foco = { titulo: string; texto: string; rotulo: string; destino: string; alerta: boolean };
+
+/** Escolhe UMA coisa para o produtor fazer agora. */
+function focoDoMomento(dashboard: Dashboard): Foco {
+  const urgente = dashboard.alertas.find((a) => a.severidade === "ALTA") ?? dashboard.alertas.find((a) => a.tipo === "COLHEITA_ATRASADA");
+  if (urgente) {
+    const acao = acaoDoAlerta(urgente, dashboard);
+    return { titulo: urgente.titulo, texto: `${urgente.talhaoNome}: ${urgente.mensagem}`, rotulo: acao.rotulo, destino: acao.destino, alerta: true };
+  }
+  if (dashboard.totalTalhoes === 0) {
+    return { titulo: "Cadastre os talhões", texto: "Talhão é cada área de plantio da propriedade.", rotulo: "Cadastrar talhão", destino: "/propriedades", alerta: false };
+  }
+  const semAnalise = dashboard.talhoes.find((t) => t.situacao === "SEM_ANALISE");
+  if (semAnalise) {
+    return {
+      titulo: `Cadastre a análise de solo do ${semAnalise.talhaoNome}`,
+      texto: "Com o resultado do laboratório o sistema explica como está a terra e o que plantar.",
+      rotulo: "Cadastrar análise",
+      destino: `/talhoes/${semAnalise.talhaoId}/analises-solo/nova`,
+      alerta: false,
+    };
+  }
+  const livre = dashboard.talhoes.find((t) => !t.plantioAtualId);
+  if (livre) {
+    return {
+      titulo: `${livre.talhaoNome} está sem plantio`,
+      texto: "Veja quais culturas combinam com o solo e o histórico desse talhão.",
+      rotulo: "Ver o que plantar",
+      destino: `/recomendacoes?talhaoId=${livre.talhaoId}`,
+      alerta: false,
+    };
+  }
+  return { titulo: "Tudo em dia", texto: "Nenhum talhão precisa de cuidado especial agora.", rotulo: "Ver plantios", destino: "/plantios", alerta: false };
+}
+
+function CartaoPropriedade({ propriedades, dashboard }: { propriedades: Propriedade[]; dashboard: Dashboard }) {
+  const principal = propriedades[0];
+  const foto = fotoDaPropriedade(principal?.foto);
+  const linhas = [
+    { rotulo: "Talhões", valor: dashboard.totalTalhoes },
+    { rotulo: "Plantios em andamento", valor: dashboard.totalPlantiosAtivos },
+    { rotulo: "Avisos", valor: dashboard.alertas.length },
+  ];
   return (
-    <section className="rounded-3xl border border-folha/30 bg-white/90 p-5 md:p-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="font-display text-xl text-mata">Seus próximos passos</h2>
-        <p className="text-sm text-mata/60">
-          {proximo} de {passos.length} concluídos
+    <section className={`${cartao} overflow-hidden`}>
+      <img src={foto ?? fotoLavoura} alt="" className="h-16 w-full object-cover" />
+      <div className="px-4 pb-4">
+        {foto ? (
+          <img src={foto} alt="" className="relative -mt-7 h-14 w-14 rounded-full border-2 border-white object-cover" />
+        ) : (
+          <span className="relative -mt-7 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-mata text-lg font-semibold text-white">
+            {principal?.nome?.charAt(0).toUpperCase() ?? "?"}
+          </span>
+        )}
+        <h2 className="mt-2 font-semibold text-mata">{principal?.nome}</h2>
+        <p className="text-xs text-mata/60">
+          {principal?.municipioNome}
+          {principal?.regiaoAgricolaNome ? ` · ${formatarRegiao(principal.regiaoAgricolaNome)}` : ""}
+          {principal?.areaTotal ? ` · ${formatoNumero.format(principal.areaTotal)} ha` : ""}
         </p>
+        {propriedades.length > 1 && <p className="mt-1 text-xs text-mata/50">e mais {propriedades.length - 1} propriedade(s)</p>}
+        {principal && !foto && (
+          <Link to={`/propriedades/${principal.id}/editar`} className="mt-2 inline-block text-xs font-semibold text-terra hover:underline">
+            Adicionar foto do sítio
+          </Link>
+        )}
       </div>
-      <ol className="mt-4 grid gap-2 sm:grid-cols-5">
-        {passos.map((passo, indice) => {
-          const atual = indice === proximo;
-          return (
-            <li key={passo.titulo}>
-              <Link
-                to={passo.destino}
-                className={`flex h-full flex-col gap-2 rounded-2xl border-2 p-3 transition duration-200 hover:-translate-y-0.5 ${
-                  passo.feito
-                    ? "border-transparent bg-folha/10 text-mata"
-                    : atual
-                      ? "border-folha bg-white text-mata shadow-card"
-                      : "border-transparent bg-neblina/50 text-mata/50 hover:text-mata"
-                }`}
-              >
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-                    passo.feito ? "bg-folha text-white" : atual ? "bg-mata text-white" : "bg-mata/10"
-                  }`}
-                >
-                  {passo.feito ? "✓" : indice + 1}
-                </span>
-                <span className="text-sm font-semibold">{passo.titulo}</span>
-                {atual && <span className="text-xs font-semibold text-folha">{passo.acao} →</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
+      <dl className="border-t border-black/10 py-2">
+        {linhas.map((linha) => (
+          <div key={linha.rotulo} className="flex items-center justify-between px-4 py-1.5 text-sm">
+            <dt className="text-mata/60">{linha.rotulo}</dt>
+            <dd className="font-semibold text-mata">{linha.valor}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link to="/propriedades" className="block border-t border-black/10 px-4 py-3 text-sm font-semibold text-mata/75 hover:bg-black/5">
+        Ver propriedades
+      </Link>
     </section>
   );
 }
 
-function Indicador({
-  titulo,
-  valor,
-  detalhe,
-  destino,
-  destaque = false,
-}: {
-  titulo: string;
-  valor: string;
-  detalhe: string;
-  destino: string;
-  destaque?: boolean;
-}) {
+function CartaoFoco({ foco }: { foco: Foco }) {
   return (
-    <Link
-      to={destino}
-      className="group rounded-3xl border border-mata/10 bg-white/90 p-5 shadow-card transition duration-300 hover:-translate-y-1 hover:border-folha/40"
-    >
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-terra">{titulo}</p>
-      <p className="mt-3 font-display text-4xl text-mata">{valor}</p>
-      <p className={`mt-2 text-sm ${destaque ? "font-semibold text-amber-700" : "text-mata/65"}`}>{detalhe}</p>
-      <p className="mt-3 text-xs font-semibold text-folha opacity-0 transition group-hover:opacity-100">Abrir →</p>
-    </Link>
+    <section className={`${cartao} flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between`}>
+      <div className="flex gap-3">
+        <span
+          className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+            foco.alerta ? "bg-amber-100 text-amber-800" : "bg-folha/15 text-mata"
+          }`}
+          aria-hidden="true"
+        >
+          {foco.alerta ? "!" : "→"}
+        </span>
+        <div>
+          <p className="text-xs text-mata/55">{foco.alerta ? "Precisa de atenção" : "Próximo passo"}</p>
+          <h2 className="font-semibold text-mata">{foco.titulo}</h2>
+          <p className="mt-0.5 text-sm text-mata/65">{foco.texto}</p>
+        </div>
+      </div>
+      <Link to={foco.destino} className="shrink-0 rounded-full bg-mata px-5 py-2 text-center text-sm font-semibold text-white hover:bg-folha">
+        {foco.rotulo}
+      </Link>
+    </section>
   );
 }
 
-function Carregando() {
+function CartaoTalhao({ talhao }: { talhao: DashboardTalhao }) {
+  const solo = estadoDoSolo(talhao);
+  const botoes = [
+    talhao.ultimaAnaliseId
+      ? { rotulo: "Ver o solo", destino: `/analises-solo/${talhao.ultimaAnaliseId}/fertilidade` }
+      : { rotulo: "Cadastrar análise", destino: `/talhoes/${talhao.talhaoId}/analises-solo/nova` },
+    talhao.plantioAtualId
+      ? { rotulo: "Acompanhar plantio", destino: `/plantios/${talhao.plantioAtualId}` }
+      : { rotulo: "Registrar plantio", destino: `/plantios/novo?talhaoId=${talhao.talhaoId}` },
+    { rotulo: "O que plantar", destino: `/recomendacoes?talhaoId=${talhao.talhaoId}` },
+  ];
+
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-busy="true" aria-label="Carregando painel">
-      {[0, 1, 2, 3].map((item) => (
-        <div key={item} className="h-36 animate-pulse rounded-3xl bg-mata/5" />
-      ))}
-      <div className="h-64 animate-pulse rounded-3xl bg-mata/5 md:col-span-2 xl:col-span-4" />
-    </div>
+    <article className={cartao}>
+      <header className="flex items-start gap-3 p-4">
+        {fotoDaCultura(talhao.culturaAtual) ? (
+          <img src={fotoDaCultura(talhao.culturaAtual)} alt="" className="h-11 w-11 shrink-0 rounded-md object-cover" />
+        ) : (
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-folha/15 font-semibold text-mata">
+            {talhao.talhaoNome.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold text-mata">{talhao.talhaoNome}</h3>
+          <p className="truncate text-xs text-mata/55">
+            {talhao.propriedadeNome}
+            {talhao.area ? ` · ${formatoNumero.format(talhao.area)} ha` : ""}
+          </p>
+        </div>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${solo.chip}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${solo.ponto}`} />
+          {solo.rotulo}
+        </span>
+      </header>
+
+      <div className="grid gap-2 px-4 pb-4 text-sm sm:grid-cols-2">
+        <div>
+          <p className="text-xs text-mata/55">Plantado agora</p>
+          <p className="text-mata">
+            {talhao.culturaAtual ? (
+              <>
+                <span className="font-semibold">{talhao.culturaAtual}</span> <span className="text-mata/60">· {textoDoPlantio(talhao)}</span>
+              </>
+            ) : (
+              <span className="text-mata/60">Nada plantado</span>
+            )}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-mata/55">Solo</p>
+          <p className="text-mata/80">
+            {solo.texto}
+            {talhao.ultimaAnaliseData && <span className="text-mata/50"> Análise de {formatarData(talhao.ultimaAnaliseData)}.</span>}
+          </p>
+        </div>
+      </div>
+
+      <footer className="grid grid-cols-3 border-t border-black/10">
+        {botoes.map((botao, indice) => (
+          <Link
+            key={botao.rotulo}
+            to={botao.destino}
+            className={`px-2 py-3 text-center text-sm font-semibold text-mata/70 transition hover:bg-black/5 hover:text-mata ${
+              indice > 0 ? "border-l border-black/10" : ""
+            }`}
+          >
+            {botao.rotulo}
+          </Link>
+        ))}
+      </footer>
+    </article>
+  );
+}
+
+function CartaoColheitas({ dashboard }: { dashboard: Dashboard }) {
+  return (
+    <section className={cartao}>
+      <h2 className="px-4 pt-4 font-semibold text-mata">Próximas colheitas</h2>
+      {dashboard.proximasColheitas.length === 0 ? (
+        <p className="px-4 pb-4 pt-1 text-sm text-mata/60">Nenhuma colheita prevista nos próximos 30 dias.</p>
+      ) : (
+        <ul className="py-2">
+          {dashboard.proximasColheitas.slice(0, 4).map((colheita) => (
+            <li key={colheita.plantioId}>
+              <Link to={`/plantios/${colheita.plantioId}`} className="flex items-center gap-3 px-4 py-2 hover:bg-black/5">
+                <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-md border border-black/10 text-mata">
+                  <span className="text-sm font-semibold leading-none">{colheita.diasParaColheita}</span>
+                  <span className="text-[10px] text-mata/55">{colheita.diasParaColheita === 1 ? "dia" : "dias"}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-mata">{colheita.culturaNome}</span>
+                  <span className="block truncate text-xs text-mata/55">
+                    {colheita.talhaoNome} · {formatarData(colheita.dataPrevisaoColheita)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CartaoAvisos({ dashboard }: { dashboard: Dashboard }) {
+  const [todos, setTodos] = useState(false);
+  if (dashboard.alertas.length === 0) return null;
+  const visiveis = todos ? dashboard.alertas : dashboard.alertas.slice(0, 3);
+  return (
+    <section className={cartao}>
+      <h2 className="px-4 pt-4 font-semibold text-mata">Avisos</h2>
+      <ul className="py-2">
+        {visiveis.map((alerta, indice) => {
+          const acao = acaoDoAlerta(alerta, dashboard);
+          return (
+            <li key={`${alerta.tipo}-${alerta.talhaoId}-${indice}`}>
+              <Link to={acao.destino} className="flex gap-3 px-4 py-2 hover:bg-black/5">
+                <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${alerta.severidade === "ALTA" ? "bg-terra" : "bg-amber-500"}`} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-mata">{alerta.titulo}</span>
+                  <span className="block text-xs text-mata/55">
+                    {alerta.talhaoNome} · {acao.rotulo}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {dashboard.alertas.length > 3 && (
+        <button
+          type="button"
+          onClick={() => setTodos((atual) => !atual)}
+          className="w-full border-t border-black/10 px-4 py-3 text-left text-sm font-semibold text-mata/75 hover:bg-black/5"
+        >
+          {todos ? "Mostrar menos" : `Ver todos (${dashboard.alertas.length})`}
+        </button>
+      )}
+    </section>
   );
 }
 
 function PrimeirosPassos() {
   const passos = [
-    { titulo: "Cadastre sua propriedade", texto: "Informe o nome e o município.", destino: "/propriedades/nova" },
-    { titulo: "Divida em talhões", texto: "Cada área de plantio vira um talhão.", destino: "/propriedades" },
-    { titulo: "Envie a análise de solo", texto: "Pode ser o PDF do laboratório.", destino: "/propriedades" },
+    { titulo: "Cadastre sua propriedade", texto: "O nome do sítio e o município." },
+    { titulo: "Divida em talhões", texto: "Cada área de plantio vira um talhão." },
+    { titulo: "Envie a análise de solo", texto: "Pode ser o PDF do laboratório." },
   ];
-
   return (
-    <div className="rounded-3xl border border-folha/30 bg-folha/5 p-6 md:p-8">
-      <h2 className="font-display text-2xl text-mata">Vamos começar?</h2>
-      <p className="mt-2 text-sm text-mata/70">Em três passos o painel passa a mostrar a situação de cada área da sua propriedade.</p>
-      <ol className="mt-6 grid gap-4 md:grid-cols-3">
-        {passos.map((passo, index) => (
-          <li key={passo.titulo} className="rounded-2xl bg-white p-5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-mata text-sm font-semibold text-white">{index + 1}</span>
-            <p className="mt-3 font-semibold text-mata">{passo.titulo}</p>
-            <p className="mt-1 text-sm text-mata/65">{passo.texto}</p>
+    <section className={`${cartao} p-6`}>
+      <h1 className="text-xl font-semibold text-mata">Bem-vindo ao CultivaSerra</h1>
+      <p className="mt-1 text-sm text-mata/65">Em três passos você passa a acompanhar cada área do seu sítio.</p>
+      <ol className="mt-5 grid gap-3 md:grid-cols-3">
+        {passos.map((passo, indice) => (
+          <li key={passo.titulo} className="flex gap-3 rounded-md border border-black/10 p-4">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mata text-xs font-semibold text-white">{indice + 1}</span>
+            <div>
+              <p className="text-sm font-semibold text-mata">{passo.titulo}</p>
+              <p className="text-xs text-mata/60">{passo.texto}</p>
+            </div>
           </li>
         ))}
       </ol>
-      <Link
-        to="/propriedades/nova"
-        className="mt-6 inline-flex rounded-full bg-folha px-6 py-3 text-sm font-semibold text-white transition hover:bg-mata"
-      >
-        Cadastrar minha propriedade
+      <Link to="/propriedades/nova" className="mt-5 inline-flex rounded-full bg-mata px-5 py-2 text-sm font-semibold text-white hover:bg-folha">
+        Cadastrar propriedade
       </Link>
-    </div>
+    </section>
   );
 }
 
 export function DashboardPage() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [propriedades, setPropriedades] = useState<Propriedade[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const [mostrarTodosAlertas, setMostrarTodosAlertas] = useState(false);
 
   const carregar = useCallback(() => {
     setCarregando(true);
     setErro(null);
-    dashboardService
-      .obter()
-      .then(setDashboard)
+    Promise.all([dashboardService.obter(), propriedadeService.listar()])
+      .then(([dadosPainel, dadosPropriedades]) => {
+        setDashboard(dadosPainel);
+        setPropriedades(dadosPropriedades);
+      })
       .catch(() => setErro("Não foi possível carregar o painel. Verifique sua conexão e tente novamente."))
       .finally(() => setCarregando(false));
   }, []);
@@ -191,271 +367,70 @@ export function DashboardPage() {
     carregar();
   }, [carregar]);
 
+  if (carregando) {
+    return (
+      <div className="grid gap-4 lg:grid-cols-[225px_minmax(0,1fr)_300px]" aria-busy="true" aria-label="Carregando painel">
+        <div className="h-64 animate-pulse rounded-lg bg-white" />
+        <div className="grid content-start gap-3">
+          <div className="h-24 animate-pulse rounded-lg bg-white" />
+          <div className="h-44 animate-pulse rounded-lg bg-white" />
+        </div>
+        <div className="h-48 animate-pulse rounded-lg bg-white" />
+      </div>
+    );
+  }
+
+  if (erro || !dashboard) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+        {erro}
+        <button type="button" onClick={carregar} className="rounded-full bg-red-700 px-4 py-2 font-semibold text-white">
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  if (dashboard.totalPropriedades === 0) {
+    return <PrimeirosPassos />;
+  }
+
   return (
-    <div>
-      <PageHeader title="Painel" subtitle="Resumo das suas áreas de plantio e do que precisa da sua atenção." />
+    <div className="grid items-start gap-4 lg:grid-cols-[225px_minmax(0,1fr)_300px]">
+      <aside className="lg:sticky lg:top-20">
+        <CartaoPropriedade propriedades={propriedades} dashboard={dashboard} />
+      </aside>
 
-      {carregando && <Carregando />}
+      <div className="grid gap-3">
+        <CartaoFoco foco={focoDoMomento(dashboard)} />
 
-      {!carregando && erro && (
-        <div className="flex flex-col items-start gap-3 rounded-3xl bg-red-50 p-5 text-sm text-red-700">
-          {erro}
-          <button type="button" onClick={carregar} className="rounded-full bg-red-700 px-4 py-2 font-semibold text-white">
-            Tentar novamente
-          </button>
+        <div className="flex items-center gap-3 pt-2">
+          <h2 className="text-sm font-semibold text-mata/70">Seus talhões</h2>
+          <span className="h-px flex-1 bg-black/10" />
+          <Link to="/propriedades" className="text-sm font-semibold text-mata/70 hover:text-mata hover:underline">
+            Gerenciar
+          </Link>
         </div>
-      )}
 
-      {!carregando && dashboard && dashboard.totalPropriedades === 0 && <PrimeirosPassos />}
-
-      {!carregando && dashboard && dashboard.totalPropriedades > 0 && (
-        <div className="grid gap-6">
-          <ProximosPassos dashboard={dashboard} />
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <Indicador
-              titulo="Plantios ativos"
-              valor={String(dashboard.totalPlantiosAtivos)}
-              detalhe={
-                dashboard.proximasColheitas.length > 0
-                  ? `${dashboard.proximasColheitas.length} ${dashboard.proximasColheitas.length === 1 ? "colheita" : "colheitas"} nos próximos 30 dias`
-                  : "Acompanhe até a colheita"
-              }
-              destino="/plantios"
-            />
-            <Indicador
-              titulo="Propriedades"
-              valor={String(dashboard.totalPropriedades)}
-              detalhe="Cadastradas na sua conta"
-              destino="/propriedades"
-            />
-            <Indicador
-              titulo="Talhões"
-              valor={String(dashboard.totalTalhoes)}
-              detalhe={dashboard.areaTotalTalhoes > 0 ? `${formatarNumero(dashboard.areaTotalTalhoes)} ha mapeados` : "Área não informada"}
-              destino="/propriedades"
-            />
-            <Indicador
-              titulo="Análises de solo"
-              valor={String(dashboard.totalAnalises)}
-              detalhe={
-                dashboard.talhoesSemAnalise > 0
-                  ? `${dashboard.talhoesSemAnalise} ${dashboard.talhoesSemAnalise === 1 ? "talhão sem análise" : "talhões sem análise"}`
-                  : "Todos os talhões analisados"
-              }
-              destaque={dashboard.talhoesSemAnalise > 0}
-              destino="/propriedades"
-            />
-            <Indicador
-              titulo="Próxima colheita"
-              valor={dashboard.proximasColheitas.length > 0 ? `${dashboard.proximasColheitas[0].diasParaColheita}d` : "—"}
-              detalhe={
-                dashboard.proximasColheitas.length > 0
-                  ? `${dashboard.proximasColheitas[0].culturaNome} em ${formatarData(dashboard.proximasColheitas[0].dataPrevisaoColheita)}`
-                  : "Nenhuma nos próximos 30 dias"
-              }
-              destino={dashboard.proximasColheitas.length > 0 ? `/plantios/${dashboard.proximasColheitas[0].plantioId}` : "/plantios"}
-            />
+        {dashboard.talhoes.length === 0 ? (
+          <div className={`${cartao} p-6 text-sm text-mata/70`}>
+            Nenhum talhão cadastrado ainda.{" "}
+            <Link to="/propriedades" className="font-semibold text-mata underline">
+              Cadastrar o primeiro
+            </Link>
           </div>
+        ) : (
+          dashboard.talhoes.map((talhao) => <CartaoTalhao key={talhao.talhaoId} talhao={talhao} />)
+        )}
+      </div>
 
-          <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-            <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-mata">Precisa de atenção</h2>
-                {dashboard.alertas.length > 0 && (
-                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                    {dashboard.alertas.length} {dashboard.alertas.length === 1 ? "aviso" : "avisos"}
-                  </span>
-                )}
-              </div>
-
-              {dashboard.alertas.length === 0 ? (
-                <div className="mt-5 flex items-center gap-3 rounded-2xl bg-folha/10 p-5 text-sm text-mata">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-folha text-white">✓</span>
-                  Tudo em dia! Nenhum talhão precisa de cuidado especial agora.
-                </div>
-              ) : (
-                <ul className="mt-5 grid gap-3">
-                  {(mostrarTodosAlertas ? dashboard.alertas : dashboard.alertas.slice(0, LIMITE_ALERTAS)).map((alerta, index) => {
-                    const acao = acaoDoAlerta(alerta, dashboard);
-                    const alta = alerta.severidade === "ALTA";
-                    return (
-                      <li
-                        key={`${alerta.tipo}-${alerta.talhaoId}-${index}`}
-                        className={`flex flex-col gap-3 rounded-2xl border-l-4 bg-neblina/50 p-4 transition hover:bg-neblina sm:flex-row sm:items-center sm:justify-between ${
-                          alta ? "border-terra" : "border-amber-400"
-                        }`}
-                      >
-                        <div>
-                          <p className="font-semibold text-mata">{alerta.titulo}</p>
-                          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">
-                            {alerta.talhaoNome} · {alerta.propriedadeNome}
-                          </p>
-                          <p className="mt-1 text-sm text-mata/70">{alerta.mensagem}</p>
-                        </div>
-                        <Link
-                          to={acao.destino}
-                          className="shrink-0 rounded-full border border-mata/20 bg-white px-4 py-2 text-center text-sm font-semibold text-mata transition hover:border-mata hover:bg-mata hover:text-white"
-                        >
-                          {acao.rotulo}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {dashboard.alertas.length > LIMITE_ALERTAS && (
-                <button
-                  type="button"
-                  onClick={() => setMostrarTodosAlertas((atual) => !atual)}
-                  className="mt-4 text-sm font-semibold text-terra hover:underline"
-                >
-                  {mostrarTodosAlertas ? "Mostrar menos" : `Ver todos os ${dashboard.alertas.length} avisos`}
-                </button>
-              )}
-            </section>
-
-            <div className="grid content-start gap-6">
-              <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-                <h2 className="font-display text-2xl text-mata">Próximas colheitas</h2>
-                {dashboard.proximasColheitas.length === 0 ? (
-                  <p className="mt-3 text-sm text-mata/65">
-                    Nenhuma colheita prevista para os próximos 30 dias.{" "}
-                    <Link to="/plantios/novo" className="font-semibold text-terra hover:underline">
-                      Registrar plantio
-                    </Link>
-                  </p>
-                ) : (
-                  <ul className="mt-4 grid gap-2">
-                    {dashboard.proximasColheitas.slice(0, 4).map((colheita) => (
-                      <li key={colheita.plantioId}>
-                        <Link
-                          to={`/plantios/${colheita.plantioId}`}
-                          className="flex items-center gap-4 rounded-2xl bg-neblina/60 px-4 py-3 transition hover:bg-neblina"
-                        >
-                          <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-white text-mata">
-                            <span className="font-display text-lg leading-none">{colheita.diasParaColheita}</span>
-                            <span className="text-[10px] uppercase text-mata/55">{colheita.diasParaColheita === 1 ? "dia" : "dias"}</span>
-                          </span>
-                          <span>
-                            <span className="block font-semibold text-mata">{colheita.culturaNome}</span>
-                            <span className="block text-xs text-mata/60">
-                              {colheita.talhaoNome} · {formatarData(colheita.dataPrevisaoColheita)}
-                            </span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-                <h2 className="font-display text-2xl text-mata">Atalhos</h2>
-                <div className="mt-4 grid gap-2">
-                  {[
-                    { rotulo: "Registrar novo plantio", destino: "/plantios/novo" },
-                    { rotulo: "Importar laudo de solo (PDF)", destino: "/propriedades" },
-                    { rotulo: "Descobrir o que plantar", destino: "/recomendacoes" },
-                    { rotulo: "Cadastrar nova propriedade", destino: "/propriedades/nova" },
-                  ].map((atalho) => (
-                    <Link
-                      key={atalho.rotulo}
-                      to={atalho.destino}
-                      className="group flex items-center justify-between rounded-2xl bg-neblina/60 px-4 py-3 text-sm font-semibold text-mata transition hover:bg-mata hover:text-white"
-                    >
-                      {atalho.rotulo}
-                      <span className="transition-transform group-hover:translate-x-1">→</span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-
-              <section className="rounded-3xl bg-mata p-6 text-neblina">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neblina/60">Última análise de solo</p>
-                {dashboard.ultimaAnalise ? (
-                  <>
-                    <p className="mt-3 font-display text-3xl">{formatarData(dashboard.ultimaAnalise.dataAnalise)}</p>
-                    <p className="mt-1 text-sm text-neblina/75">
-                      {dashboard.ultimaAnalise.talhaoNome} · {dashboard.ultimaAnalise.propriedadeNome}
-                    </p>
-                    <Link
-                      to={`/analises-solo/${dashboard.ultimaAnalise.analiseId}/fertilidade`}
-                      className="mt-4 inline-flex rounded-full bg-folha px-4 py-2 text-sm font-semibold text-white transition hover:bg-terra"
-                    >
-                      Ver o resultado
-                    </Link>
-                  </>
-                ) : (
-                  <p className="mt-3 text-sm text-neblina/75">Nenhuma análise registrada ainda.</p>
-                )}
-              </section>
-            </div>
-          </div>
-
-          <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-            <h2 className="font-display text-2xl text-mata">Seus talhões</h2>
-            {dashboard.talhoes.length === 0 ? (
-              <p className="mt-4 text-sm text-mata/70">
-                Nenhum talhão cadastrado.{" "}
-                <Link to="/propriedades" className="font-semibold text-terra hover:underline">
-                  Cadastre o primeiro talhão
-                </Link>
-                .
-              </p>
-            ) : (
-              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {dashboard.talhoes.map((talhao) => {
-                  const solo = estadoDoSolo(talhao);
-                  return (
-                    <article
-                      key={talhao.talhaoId}
-                      className="flex flex-col gap-3 rounded-2xl border border-mata/10 bg-white p-4 transition duration-300 hover:-translate-y-0.5 hover:border-folha/40 hover:shadow-card"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-semibold text-mata">{talhao.talhaoNome}</p>
-                          <p className="text-xs text-mata/55">
-                            {talhao.propriedadeNome}
-                            {talhao.area ? ` · ${formatarNumero(talhao.area)} ha` : ""}
-                          </p>
-                        </div>
-                        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${solo.classe}`}>{solo.rotulo}</span>
-                      </div>
-                      <p className="text-sm text-mata/70">{solo.explicacao}</p>
-                      {talhao.ultimaAnaliseData && <p className="text-xs text-mata/50">Análise de {formatarData(talhao.ultimaAnaliseData)}</p>}
-                      <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                        {talhao.ultimaAnaliseId ? (
-                          <Link
-                            to={`/analises-solo/${talhao.ultimaAnaliseId}/fertilidade`}
-                            className="rounded-full border border-mata/20 px-4 py-2 text-xs font-semibold text-mata transition hover:bg-mata hover:text-white"
-                          >
-                            Ver o solo
-                          </Link>
-                        ) : (
-                          <Link
-                            to={`/talhoes/${talhao.talhaoId}/analises-solo/nova`}
-                            className="rounded-full border border-mata/20 px-4 py-2 text-xs font-semibold text-mata transition hover:bg-mata hover:text-white"
-                          >
-                            Cadastrar análise
-                          </Link>
-                        )}
-                        <Link
-                          to={`/recomendacoes?talhaoId=${talhao.talhaoId}`}
-                          className="rounded-full bg-folha px-4 py-2 text-xs font-semibold text-white transition hover:bg-mata"
-                        >
-                          O que plantar
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      <aside className="grid gap-3 lg:sticky lg:top-20">
+        <CartaoColheitas dashboard={dashboard} />
+        <CartaoAvisos dashboard={dashboard} />
+        <p className="px-2 text-xs leading-5 text-mata/45">
+          As orientações do CultivaSerra são de apoio à decisão. Para doses de adubo e calcário, consulte um técnico agrícola.
+        </p>
+      </aside>
     </div>
   );
 }

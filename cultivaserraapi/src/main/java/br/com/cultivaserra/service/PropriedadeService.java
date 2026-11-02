@@ -10,13 +10,16 @@ import br.com.cultivaserra.entity.RegiaoAgricola;
 import br.com.cultivaserra.entity.Talhao;
 import br.com.cultivaserra.entity.Usuario;
 import br.com.cultivaserra.exception.RecursoNaoEncontradoException;
+import br.com.cultivaserra.exception.RegraNegocioException;
 import br.com.cultivaserra.repository.MunicipioRepository;
 import br.com.cultivaserra.repository.PlantioRepository;
 import br.com.cultivaserra.repository.PropriedadeRepository;
 import br.com.cultivaserra.repository.TalhaoRepository;
 import jakarta.transaction.Transactional;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +29,9 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class PropriedadeService {
+
+    private static final Pattern FOTO_SUGERIDA = Pattern.compile("sugerida:[a-z0-9-]{1,40}");
+    private static final Pattern FOTO_ENVIADA = Pattern.compile("data:image/(jpeg|png|webp);base64,");
 
     private final PropriedadeRepository propriedadeRepository;
     private final MunicipioRepository municipioRepository;
@@ -50,6 +56,7 @@ public class PropriedadeService {
                 .altitude(request.altitude())
                 .declividade(request.declividade())
                 .observacoes(request.observacoes())
+                .foto(validarFoto(request.foto()))
                 .build();
 
         Propriedade salva = propriedadeRepository.save(propriedade);
@@ -99,6 +106,7 @@ public class PropriedadeService {
         propriedade.setAltitude(request.altitude());
         propriedade.setDeclividade(request.declividade());
         propriedade.setObservacoes(request.observacoes());
+        propriedade.setFoto(validarFoto(request.foto()));
         return toResponse(propriedadeRepository.save(propriedade));
     }
 
@@ -106,6 +114,22 @@ public class PropriedadeService {
     public void remover(Long id) {
         Propriedade propriedade = obterEntidadeDoUsuario(id);
         propriedadeRepository.delete(propriedade);
+    }
+
+    /** Aceita só uma foto sugerida pelo sistema ou uma imagem JPEG, PNG ou WebP enviada pelo produtor. */
+    static String validarFoto(String foto) {
+        if (foto == null || foto.isBlank()) return null;
+        if (FOTO_SUGERIDA.matcher(foto).matches()) return foto;
+        int virgula = foto.indexOf(",");
+        if (virgula > 0 && FOTO_ENVIADA.matcher(foto.substring(0, virgula + 1)).matches()) {
+            try {
+                Base64.getDecoder().decode(foto.substring(virgula + 1));
+                return foto;
+            } catch (IllegalArgumentException ignorada) {
+                // segue para a mensagem abaixo
+            }
+        }
+        throw new RegraNegocioException("Não foi possível usar essa foto. Envie uma imagem JPG ou PNG.");
     }
 
     public Propriedade obterEntidadeDoUsuario(Long id) {
@@ -131,6 +155,7 @@ public class PropriedadeService {
                 propriedade.getAltitude(),
                 propriedade.getDeclividade(),
                 propriedade.getObservacoes(),
+                propriedade.getFoto(),
                 propriedade.getDataCriacao(),
                 propriedade.getDataAtualizacao()
         );
@@ -152,6 +177,7 @@ public class PropriedadeService {
                 propriedade.getAltitude(),
                 propriedade.getDeclividade(),
                 propriedade.getObservacoes(),
+                propriedade.getFoto(),
                 talhoes.stream().map(this::toTalhaoResumo).toList()
         );
     }

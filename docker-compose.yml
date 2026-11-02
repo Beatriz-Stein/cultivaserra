@@ -42,7 +42,9 @@ services:
       dockerfile: Dockerfile
     container_name: cultivaserra-app
     environment:
-      VITE_API_URL: http://localhost:8080/api
+      # O app chama /api e o Vite repassa para a API dentro do Docker; funciona no computador e no celular.
+      VITE_API_URL: /api
+      API_PROXY_TARGET: http://cultivaserraapi:8080
     depends_on:
       - cultivaserraapi
     ports:

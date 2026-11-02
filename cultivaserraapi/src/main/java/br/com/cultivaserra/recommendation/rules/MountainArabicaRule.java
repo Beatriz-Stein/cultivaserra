@@ -18,7 +18,7 @@ public class MountainArabicaRule implements RecommendationRule {
         BigDecimal altitude = context.talhao().getAltitude();
         if (altitude.compareTo(BigDecimal.valueOf(600)) >= 0 && altitude.compareTo(BigDecimal.valueOf(1200)) <= 0) {
             scenario.adicionarCultura("Café arábica");
-            scenario.adicionarCultura("Planta de cobertura / Adubação verde");
+            scenario.adicionarCultura("Adubação verde");
             scenario.adicionarJustificativa("A altitude favorece manejo compatível com café arábica de montanha.");
             scenario.somarSustentabilidade(BigDecimal.valueOf(14));
         }

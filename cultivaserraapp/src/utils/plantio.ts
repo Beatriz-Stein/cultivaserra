@@ -28,8 +28,8 @@ export function mensagemDeErro(erro: unknown, padrao: string) {
 
 export const estiloStatusPlantio: Record<StatusPlantio, string> = {
   PLANEJADO: "bg-sky-100 text-sky-800",
-  EM_ANDAMENTO: "bg-folha/15 text-mata",
-  COLHIDO: "bg-terra/15 text-terra",
+  EM_ANDAMENTO: "bg-[#e3eed6] text-mata",
+  COLHIDO: "bg-[#efe4da] text-terra",
   PERDIDO: "bg-red-100 text-red-700",
 };
 
@@ -63,4 +63,12 @@ export function situacaoDoPlantio(plantio: Plantio) {
     return `Faltam ${plantio.diasParaColheita} ${plantio.diasParaColheita === 1 ? "dia" : "dias"} para a colheita`;
   }
   return `${plantio.diasDesdePlantio} dias desde o plantio`;
+}
+
+/**
+ * Mostra um número salvo no formato brasileiro (vírgula) ao preencher um formulário para edição.
+ * O schema do formulário aceita vírgula e converte de volta para número ao salvar.
+ */
+export function comVirgula(valor?: number | null) {
+  return (valor == null ? undefined : String(valor).replace(".", ",")) as unknown as number | undefined;
 }

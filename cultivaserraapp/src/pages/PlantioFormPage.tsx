@@ -32,7 +32,7 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
-const campo = "w-full rounded-2xl border border-mata/15 bg-white px-4 py-3 text-mata outline-none transition focus:border-folha focus:ring-2 focus:ring-folha/20 disabled:bg-neblina/60";
+const campo = "w-full rounded-lg border border-mata/15 bg-white px-4 py-3 text-mata outline-none transition focus:border-folha focus:ring-2 focus:ring-folha/20 disabled:bg-[#f3f2ee]";
 const rotulo = "mb-1.5 block text-sm font-semibold text-mata";
 
 function ErroCampo({ mensagem }: { mensagem?: string }) {
@@ -152,10 +152,10 @@ export function PlantioFormPage() {
         subtitle="Informe o que foi plantado e onde. A previsão de colheita é calculada pelo ciclo da cultura."
       />
 
-      {carregando && <div className="h-80 animate-pulse rounded-3xl bg-mata/5" />}
+      {carregando && <div className="h-80 animate-pulse rounded-lg bg-mata/5" />}
 
       {!carregando && semTalhoes && (
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           Para registrar um plantio, primeiro cadastre uma propriedade e pelo menos um talhão.
           <Link to="/propriedades" className="mt-3 block font-semibold underline">
             Ir para propriedades
@@ -164,8 +164,8 @@ export function PlantioFormPage() {
       )}
 
       {!carregando && !semTalhoes && (
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5 rounded-3xl border border-mata/10 bg-white/90 p-6" noValidate>
-          {erro && <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>}
+        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5 rounded-lg border border-mata/10 bg-white p-6" noValidate>
+          {erro && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>}
 
           <div className="grid gap-5 md:grid-cols-2">
             <div>
@@ -284,7 +284,7 @@ export function PlantioFormPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-full bg-folha px-6 py-3 text-sm font-semibold text-white transition hover:bg-mata disabled:opacity-60"
+              className="rounded-full bg-mata px-6 py-3 text-sm font-semibold text-white transition hover:bg-folha disabled:opacity-60"
             >
               {isSubmitting ? "Salvando..." : editando ? "Salvar alterações" : "Registrar plantio"}
             </button>

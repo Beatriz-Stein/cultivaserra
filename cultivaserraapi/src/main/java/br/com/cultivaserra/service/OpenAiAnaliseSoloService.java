@@ -1,17 +1,22 @@
 package br.com.cultivaserra.service;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.cultivaserra.config.OpenAiProperties;
 import br.com.cultivaserra.ia_prompt.AnaliseSoloPrompt;
-
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Duration;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
 
+/** Lê o PDF do laudo com a OpenAI e devolve os valores no formato de {@link AnaliseSoloPrompt#esquemaResposta()}. */
+@Slf4j
 @Service
 public class OpenAiAnaliseSoloService {
 
@@ -23,18 +28,27 @@ public class OpenAiAnaliseSoloService {
         this.properties = properties;
         this.objectMapper = objectMapper;
 
+        // Sem limite de tempo, uma demora da OpenAI deixava a tela do produtor carregando para sempre.
+        SimpleClientHttpRequestFactory tempoLimite = new SimpleClientHttpRequestFactory();
+        tempoLimite.setConnectTimeout(Duration.ofSeconds(15));
+        tempoLimite.setReadTimeout(Duration.ofSeconds(120));
+
         this.restClient = RestClient.builder()
                 .baseUrl(properties.baseUrl())
+                .requestFactory(tempoLimite)
                 .defaultHeader("Authorization", "Bearer " + properties.apiKey())
                 .build();
     }
 
-    public String extrairJsonDoPdf(MultipartFile pdf) {
+    public String extrairJsonDoPdf(MultipartFile pdf, String nomeTalhao) {
+        String fileId = null;
         try {
-            String fileId = enviarArquivo(pdf);
-            return enviarPrompt(fileId);
+            fileId = enviarArquivo(pdf);
+            return enviarPrompt(fileId, nomeTalhao);
         } catch (Exception e) {
-            throw new RuntimeException("Erro ao extrair dados da análise de solo com ChatGPT.", e);
+            throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
+        } finally {
+            if (fileId != null) apagarArquivo(fileId);
         }
     }
 
@@ -62,58 +76,61 @@ public class OpenAiAnaliseSoloService {
         return json.get("id").asText();
     }
 
-    private String enviarPrompt(String fileId) throws Exception {
-        String requestBody = """
-        {
-          "model": "%s",
-          "input": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "input_text",
-                  "text": %s
-                },
-                {
-                  "type": "input_file",
-                  "file_id": "%s"
-                }
-              ]
-            }
-          ],
-          "temperature": 0
-        }
-        """.formatted(
-                properties.model(),
-                objectMapper.writeValueAsString(AnaliseSoloPrompt.gerarPrompt()),
-                fileId
-        );
-
+    String enviarPrompt(String fileId, String nomeTalhao) throws Exception {
         String response = restClient.post()
                 .uri("/responses")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody)
+                .body(objectMapper.writeValueAsString(montarRequisicao(fileId, nomeTalhao)))
                 .retrieve()
                 .body(String.class);
 
         return extrairTextoDaResposta(response);
     }
 
+    /** Corpo da chamada à Responses API, com saída em JSON Schema estrito. */
+    ObjectNode montarRequisicao(String fileId, String nomeTalhao) {
+        ObjectNode requisicao = objectMapper.createObjectNode();
+        requisicao.put("model", properties.model());
+        requisicao.put("temperature", 0);
+
+        ObjectNode mensagem = requisicao.putArray("input").addObject();
+        mensagem.put("role", "user");
+        var conteudo = mensagem.putArray("content");
+        conteudo.addObject().put("type", "input_text").put("text", AnaliseSoloPrompt.gerarPrompt(nomeTalhao));
+        conteudo.addObject().put("type", "input_file").put("file_id", fileId);
+
+        ObjectNode formato = requisicao.putObject("text").putObject("format");
+        formato.put("type", "json_schema");
+        formato.put("name", "laudo_analise_solo");
+        formato.put("strict", true);
+        formato.set("schema", AnaliseSoloPrompt.esquemaResposta());
+        return requisicao;
+    }
+
     private String extrairTextoDaResposta(String response) throws Exception {
         JsonNode root = objectMapper.readTree(response);
 
-        JsonNode output = root.path("output");
-
-        for (JsonNode item : output) {
-            JsonNode content = item.path("content");
-
-            for (JsonNode contentItem : content) {
-                if ("output_text".equals(contentItem.path("type").asText())) {
+        for (JsonNode item : root.path("output")) {
+            for (JsonNode contentItem : item.path("content")) {
+                String tipo = contentItem.path("type").asText();
+                if ("output_text".equals(tipo)) {
                     return contentItem.path("text").asText();
+                }
+                if ("refusal".equals(tipo)) {
+                    throw new IllegalStateException("A OpenAI se recusou a ler o arquivo: " + contentItem.path("refusal").asText());
                 }
             }
         }
 
         throw new IllegalStateException("A resposta da OpenAI não retornou output_text.");
+    }
+
+    /** O laudo tem dados do produtor: não deixamos o PDF guardado na OpenAI depois da leitura. */
+    private void apagarArquivo(String fileId) {
+        try {
+            restClient.delete().uri("/files/{id}", fileId).retrieve().toBodilessEntity();
+        } catch (Exception e) {
+            log.warn("Não foi possível apagar o arquivo {} da OpenAI: {}", fileId, e.getMessage());
+        }
     }
 }

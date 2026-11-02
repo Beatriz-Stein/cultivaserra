@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 public class FertilidadeSoloService {
 
     private static final BigDecimal CEM = new BigDecimal("100");
+    /** K e Na chegam em mg/dm³ (padrão dos laudos do Incaper) e entram na soma de bases em cmolc/dm³. */
     private static final BigDecimal FATOR_CONVERSAO_K = new BigDecimal("391");
+    private static final BigDecimal FATOR_CONVERSAO_NA = new BigDecimal("230");
     private static final int ESCALA_CALCULO = 6;
     private static final int ESCALA_RESPOSTA = 2;
 
@@ -95,10 +97,11 @@ public class FertilidadeSoloService {
 
     public BigDecimal calcularSomaBases(AnaliseSolo analise) {
         BigDecimal potassioCmolc = valor(analise.getPotassio()).divide(FATOR_CONVERSAO_K, ESCALA_CALCULO, RoundingMode.HALF_UP);
+        BigDecimal sodioCmolc = valor(analise.getSodio()).divide(FATOR_CONVERSAO_NA, ESCALA_CALCULO, RoundingMode.HALF_UP);
         return valor(analise.getCalcio())
                 .add(valor(analise.getMagnesio()))
                 .add(potassioCmolc)
-                .add(valor(analise.getSodio()));
+                .add(sodioCmolc);
     }
 
     private BigDecimal calcularPercentual(BigDecimal numerador, BigDecimal denominador) {

@@ -12,6 +12,8 @@ export interface Propriedade {
   altitude?: number;
   declividade?: number;
   observacoes?: string;
+  /** "sugerida:<chave>" ou foto enviada (data URL). */
+  foto?: string | null;
   dataCriacao: string;
   dataAtualizacao: string;
 }
@@ -61,6 +63,8 @@ export interface AnaliseSoloImportacaoResponse {
   mensagem: string;
   analiseId: number;
   arquivo: string;
+  /** Pontos que o produtor deve conferir no laudo (valores fora do normal, conversões, várias amostras). */
+  avisos: string[];
 }
 
 export interface FertilidadeSoloResponse {
@@ -226,6 +230,9 @@ export interface DashboardTalhao {
   ph?: number;
   saturacaoBases?: number;
   situacao: SituacaoTalhao;
+  plantioAtualId?: number;
+  culturaAtual?: string;
+  diasParaColheita?: number;
 }
 
 export interface Dashboard {

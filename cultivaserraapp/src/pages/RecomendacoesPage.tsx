@@ -3,11 +3,12 @@ import { Link, useSearchParams } from "react-router-dom";
 import { propriedadeService } from "../services/propriedadeService";
 import { sugestaoPlantioService } from "../services/sugestaoPlantioService";
 import type { PropriedadeComTalhoes, SugestaoCultura, SugestaoPlantio } from "../types/domain";
+import { fotoDaCultura } from "../utils/culturas";
 import { formatarData, mensagemDeErro } from "../utils/plantio";
 
 const estiloNivel: Record<SugestaoCultura["nivel"], { chip: string; barra: string }> = {
   "Muito indicada": { chip: "bg-folha text-white", barra: "bg-folha" },
-  Indicada: { chip: "bg-folha/15 text-mata", barra: "bg-folha/70" },
+  Indicada: { chip: "bg-[#e3eed6] text-mata", barra: "bg-folha/70" },
   "Possível com cuidados": { chip: "bg-amber-100 text-amber-800", barra: "bg-amber-400" },
   "Não indicada agora": { chip: "bg-red-100 text-red-700", barra: "bg-red-400" },
 };
@@ -23,26 +24,41 @@ function CartaoSugestao({ sugestao, posicao, talhaoId, destaque }: { sugestao: S
   const estilo = estiloNivel[sugestao.nivel];
   const ciclo = descreverCiclo(sugestao.cicloDias);
   const recomendavel = sugestao.nivel !== "Não indicada agora";
+  const foto = fotoDaCultura(sugestao.culturaNome);
   return (
     <article
-      className={`flex flex-col rounded-[1.75rem] border bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-card ${
+      className={`group flex flex-col overflow-hidden rounded-lg border bg-white transition duration-300 ${
         destaque ? "border-folha/40" : "border-mata/10"
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-lg ${destaque ? "bg-mata text-white" : "bg-neblina text-mata"}`}>
+      <div className="relative flex min-h-[132px] flex-col justify-between gap-3 overflow-hidden bg-mata p-5">
+        {foto && (
+          <>
+            <img
+              src={foto}
+              alt=""
+              loading="lazy"
+              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${recomendavel ? "" : "grayscale-[60%]"}`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
+          </>
+        )}
+        <div className="relative flex items-start justify-between gap-3">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold text-lg ${destaque ? "bg-white text-mata" : "bg-black/35 text-white backdrop-blur"}`}
+          >
             {posicao}
           </span>
-          <div>
-            <h3 className="font-display text-xl text-mata">{sugestao.culturaNome}</h3>
-            {ciclo && <p className="text-xs text-mata/55">{ciclo}</p>}
-          </div>
+          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${estilo.chip}`}>{sugestao.nivel}</span>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${estilo.chip}`}>{sugestao.nivel}</span>
+        <div className="relative">
+          <h3 className="font-semibold text-xl text-white">{sugestao.culturaNome}</h3>
+          {ciclo && <p className="text-xs text-white/80">{ciclo}</p>}
+        </div>
       </div>
 
-      <div className="mt-4">
+      <div className="flex flex-1 flex-col p-5">
+      <div>
         <div className="flex justify-between text-xs text-mata/55">
           <span>Compatibilidade com o talhão</span>
           <span className="font-semibold text-mata">{sugestao.pontuacao}%</span>
@@ -83,6 +99,7 @@ function CartaoSugestao({ sugestao, posicao, talhaoId, destaque }: { sugestao: S
           Planejar este plantio →
         </Link>
       )}
+      </div>
     </article>
   );
 }
@@ -97,15 +114,15 @@ function Contexto({ dados }: { dados: SugestaoPlantio }) {
     { rotulo: "Plantado antes", valor: dados.ultimaCultura ?? "Nada registrado" },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className={`rounded-2xl p-4 ${semAnalise ? "bg-mata/5" : soloAcido ? "bg-amber-50" : "bg-folha/10"}`}>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">Solo</p>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className={`col-span-2 rounded-lg border p-4 lg:col-span-1 ${semAnalise ? "border-mata/10 bg-white" : soloAcido ? "border-amber-200 bg-amber-50" : "border-folha/30 bg-[#f1f6ea]"}`}>
+        <p className="text-xs font-semibold text-mata/50">Solo</p>
         <p className={`mt-1 font-semibold ${soloAcido ? "text-amber-800" : "text-mata"}`}>{dados.situacaoSolo}</p>
         {dados.dataAnalise && <p className="text-xs text-mata/55">Análise de {formatarData(dados.dataAnalise)}</p>}
       </div>
       {itens.map((item) => (
-        <div key={item.rotulo} className="rounded-2xl bg-neblina/60 p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">{item.rotulo}</p>
+        <div key={item.rotulo} className="rounded-lg border border-mata/10 bg-white p-4">
+          <p className="text-xs font-semibold text-mata/50">{item.rotulo}</p>
           <p className="mt-1 font-semibold text-mata">{item.valor}</p>
         </div>
       ))}
@@ -161,7 +178,7 @@ export function RecomendacoesPage() {
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="font-display text-3xl text-mata md:text-4xl">O que plantar?</h1>
+        <h1 className="text-xl font-semibold text-mata md:text-2xl">O que plantar?</h1>
         <p className="mt-2 max-w-2xl text-mata/70">
           Escolha um talhão. O sistema compara o solo, a altitude, a água e o que já foi plantado ali para indicar as culturas mais adequadas.
         </p>
@@ -169,10 +186,10 @@ export function RecomendacoesPage() {
 
       <section>
         <p className="mb-3 text-sm font-semibold text-mata">1. Escolha o talhão</p>
-        {carregandoTalhoes && <div className="h-28 animate-pulse rounded-3xl bg-mata/5" />}
+        {carregandoTalhoes && <div className="h-28 animate-pulse rounded-lg bg-mata/5" />}
 
         {!carregandoTalhoes && totalTalhoes === 0 && (
-          <div className="rounded-3xl border border-dashed border-mata/20 bg-white/80 p-6 text-sm text-mata/70">
+          <div className="rounded-lg border border-dashed border-mata/20 bg-white/80 p-6 text-sm text-mata/70">
             Você ainda não tem talhões cadastrados.{" "}
             <Link to="/propriedades" className="font-semibold text-terra hover:underline">
               Cadastre uma propriedade e seus talhões
@@ -186,7 +203,7 @@ export function RecomendacoesPage() {
             .filter((propriedade) => propriedade.talhoes.length > 0)
             .map((propriedade) => (
               <div key={propriedade.id}>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-mata/50">{propriedade.nome}</p>
+                <p className="mb-2 text-xs font-semibold text-mata/50">{propriedade.nome}</p>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {propriedade.talhoes.map((talhao) => {
                     const ativo = String(talhao.id) === talhaoSelecionado;
@@ -196,13 +213,13 @@ export function RecomendacoesPage() {
                         type="button"
                         onClick={() => setParametros({ talhaoId: String(talhao.id) })}
                         aria-pressed={ativo}
-                        className={`rounded-2xl border-2 p-4 text-left transition duration-200 hover:-translate-y-0.5 ${
-                          ativo ? "border-mata bg-mata text-white shadow-card" : "border-mata/10 bg-white text-mata hover:border-folha/50"
+                        className={`rounded-lg border-2 p-4 text-left transition duration-200 ${
+                          ativo ? "border-mata bg-mata text-white" : "border-mata/10 bg-white text-mata hover:border-folha/50"
                         }`}
                       >
                         <p className="font-semibold">{talhao.nome}</p>
                         <p className={`text-xs ${ativo ? "text-white/70" : "text-mata/55"}`}>
-                          {talhao.area ? `${talhao.area} ha` : "Área não informada"}
+                          {talhao.area ? `${String(talhao.area).replace(".", ",")} ha` : "Área não informada"}
                           {talhao.culturaAtual ? ` · com ${talhao.culturaAtual}` : ""}
                         </p>
                       </button>
@@ -214,12 +231,12 @@ export function RecomendacoesPage() {
         </div>
       </section>
 
-      {erro && <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">{erro}</div>}
+      {erro && <div className="rounded-lg bg-red-50 p-5 text-sm text-red-700">{erro}</div>}
 
       {carregando && (
         <div className="grid gap-4 md:grid-cols-3">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="h-64 animate-pulse rounded-[1.75rem] bg-mata/5" />
+            <div key={item} className="h-64 animate-pulse rounded-lg bg-mata/5" />
           ))}
         </div>
       )}
@@ -232,14 +249,14 @@ export function RecomendacoesPage() {
             </p>
             <Contexto dados={sugestao} />
             {sugestao.culturaEmAndamento && (
-              <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
+              <p className="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900">
                 Este talhão está com <strong>{sugestao.culturaEmAndamento}</strong> em andamento. As sugestões abaixo são para o próximo plantio.
               </p>
             )}
           </section>
 
           {sugestao.preparoSolo.length > 0 && (
-            <section className="rounded-[1.75rem] border border-amber-200 bg-amber-50/80 p-5">
+            <section className="rounded-lg border border-amber-200 bg-amber-50 p-5">
               <p className="font-semibold text-amber-900">Antes de plantar</p>
               <ul className="mt-2 grid gap-1.5 text-sm text-amber-900/90">
                 {sugestao.preparoSolo.map((passo) => (

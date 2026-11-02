@@ -7,15 +7,20 @@ import br.com.cultivaserra.entity.Talhao;
 import br.com.cultivaserra.exception.RecursoNaoEncontradoException;
 import br.com.cultivaserra.repository.AnaliseSoloRepository;
 import jakarta.transaction.Transactional;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AnaliseSoloService {
 
     private final AnaliseSoloRepository analiseSoloRepository;
@@ -52,6 +57,26 @@ public class AnaliseSoloService {
         return toResponse(analiseSoloRepository.save(analise));
     }
 
+    /** Apaga a análise e o PDF do laudo guardado no servidor (usado ao descartar uma leitura da IA). */
+    @Transactional
+    public void remover(Long id) {
+        AnaliseSolo analise = obterEntidadeDoUsuario(id);
+        analiseSoloRepository.delete(analise);
+        apagarPdf(analise.getArquivoPdfCaminho());
+    }
+
+    private void apagarPdf(String caminhoRelativo) {
+        if (caminhoRelativo == null || caminhoRelativo.isBlank()) return;
+        Path raizUpload = Path.of(System.getProperty("user.home"), "upload").normalize();
+        Path arquivo = raizUpload.resolve(caminhoRelativo).normalize();
+        if (!arquivo.startsWith(raizUpload)) return;
+        try {
+            Files.deleteIfExists(arquivo);
+        } catch (IOException ex) {
+            log.warn("Não foi possível apagar o PDF {}: {}", arquivo, ex.getMessage());
+        }
+    }
+
     public List<AnaliseSoloResponse> listar(Long talhaoId) {
         talhaoService.obterEntidadeDoUsuario(talhaoId);
 
@@ -86,6 +111,11 @@ public class AnaliseSoloService {
         analise.setArquivoLaudo(request.arquivoLaudo());
         analise.setCtcTotal(arredondar(fertilidadeSoloService.calcularCtcTotal(analise)));
         analise.setCtcEfetiva(arredondar(fertilidadeSoloService.calcularCtcEfetiva(analise)));
+        // Os índices lidos do laudo deixam de valer quando o produtor corrige os números:
+        // sem eles, tela inicial e sugestões recalculam a partir dos valores editados.
+        analise.setSomaBases(arredondar(fertilidadeSoloService.calcularSomaBases(analise)));
+        analise.setSaturacaoBases(null);
+        analise.setSaturacaoAluminio(null);
 
         return toResponse(analiseSoloRepository.save(analise));
     }

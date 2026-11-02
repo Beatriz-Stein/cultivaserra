@@ -14,7 +14,7 @@ public class SlopeProtectionRule implements RecommendationRule {
         if (context.talhao().getDeclividade() != null && context.talhao().getDeclividade().compareTo(BigDecimal.valueOf(20)) >= 0) {
             scenario.somarRisco(BigDecimal.valueOf(18));
             scenario.adicionarAlerta("Talhão com declividade elevada. Priorizar cobertura do solo e práticas conservacionistas.");
-            scenario.adicionarCultura("Planta de cobertura / Adubação verde");
+            scenario.adicionarCultura("Adubação verde");
         }
     }
 }

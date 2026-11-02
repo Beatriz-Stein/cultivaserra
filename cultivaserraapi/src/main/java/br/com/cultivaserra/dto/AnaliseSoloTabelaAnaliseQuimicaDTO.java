@@ -16,6 +16,9 @@ public record AnaliseSoloTabelaAnaliseQuimicaDTO(
         BigDecimal hidrogenioAluminio,
 
         @JsonProperty("materia_organica")
-        BigDecimal materiaOrganica
+        BigDecimal materiaOrganica,
+        BigDecimal enxofre,
+        @JsonProperty("p_rem")
+        BigDecimal pRem
 ) {
 }

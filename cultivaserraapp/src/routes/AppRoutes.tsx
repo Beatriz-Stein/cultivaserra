@@ -32,6 +32,7 @@ export function AppRoutes() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/propriedades" element={<PropriedadesPage />} />
             <Route path="/propriedades/nova" element={<PropriedadeFormPage />} />
+            <Route path="/propriedades/:propriedadeId/editar" element={<PropriedadeFormPage />} />
             <Route path="/propriedades/:propriedadeId/talhoes" element={<TalhoesPage />} />
             <Route path="/propriedades/:propriedadeId/talhoes/novo" element={<TalhaoFormPage />} />
             <Route path="/talhoes/:talhaoId/editar" element={<TalhaoFormPage />} />

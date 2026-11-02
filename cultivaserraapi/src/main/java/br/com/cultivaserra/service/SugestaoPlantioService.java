@@ -47,6 +47,12 @@ public class SugestaoPlantioService {
         ALFACE(70, true, true, false),
         BRASSICAS(70, true, true, false),
         COBERTURA(40, false, false, false),
+        BANANA(60, false, false, true),
+        GENGIBRE(65, true, false, false),
+        INHAME(60, false, false, false),
+        AIPIM(40, false, false, false),
+        PIMENTA_DO_REINO(60, false, false, true),
+        CANA(55, false, false, true),
         OUTRA(60, false, false, false);
 
         final int saturacaoBasesIdeal;
@@ -70,6 +76,12 @@ public class SugestaoPlantioService {
             if (nome.contains("alface")) return ALFACE;
             if (nome.contains("brassica") || nome.contains("repolho") || nome.contains("couve")) return BRASSICAS;
             if (nome.contains("cobertura") || nome.contains("adubacao verde")) return COBERTURA;
+            if (nome.contains("banana")) return BANANA;
+            if (nome.contains("gengibre")) return GENGIBRE;
+            if (nome.contains("inhame") || nome.contains("taro")) return INHAME;
+            if (nome.contains("aipim") || nome.contains("mandioca")) return AIPIM;
+            if (nome.contains("pimenta-do-reino") || nome.contains("pimenta do reino")) return PIMENTA_DO_REINO;
+            if (nome.contains("cana")) return CANA;
             return OUTRA;
         }
 
@@ -154,6 +166,28 @@ public class SugestaoPlantioService {
             } else if ((perfil == Perfil.ALFACE || perfil == Perfil.BRASSICAS) && metros >= 600) {
                 pontos += 10;
                 positivos.add("O clima ameno da altitude favorece esta hortaliça.");
+            } else if (perfil == Perfil.BANANA) {
+                if (metros >= 1000) {
+                    pontos -= 20;
+                    cuidados.add("Acima de 1000 m o frio atrasa o cacho e a geada pode queimar as folhas da bananeira.");
+                } else if (metros <= 700) {
+                    pontos += 10;
+                    positivos.add("O clima mais quente desta altitude (" + metros + " m) favorece a banana.");
+                }
+            } else if (perfil == Perfil.PIMENTA_DO_REINO) {
+                if (metros >= 700) {
+                    pontos -= 25;
+                    cuidados.add("A pimenta-do-reino precisa de calor: em " + metros + " m ela cresce pouco e produz menos.");
+                } else if (metros <= 400) {
+                    pontos += 10;
+                    positivos.add("A altitude baixa (" + metros + " m) tem o calor de que a pimenta-do-reino precisa.");
+                }
+            } else if ((perfil == Perfil.GENGIBRE || perfil == Perfil.INHAME) && metros >= 200 && metros <= 900) {
+                pontos += 10;
+                positivos.add("Cultura tradicional da região serrana nesta faixa de altitude.");
+            } else if ((perfil == Perfil.CANA || perfil == Perfil.AIPIM) && metros >= 1000) {
+                pontos -= 10;
+                cuidados.add("Em " + metros + " m o frio deixa o desenvolvimento mais lento.");
             }
         }
 
@@ -192,6 +226,14 @@ public class SugestaoPlantioService {
                 cuidados.add("Esta cultura é sensível ao alumínio, que está alto no solo.");
             }
             boolean materiaOrganicaBaixa = menorQue(analise.getMateriaOrganica(), "1.5");
+            if (materiaOrganicaBaixa && (perfil == Perfil.GENGIBRE || perfil == Perfil.INHAME)) {
+                pontos -= 10;
+                cuidados.add("Precisa de solo rico em matéria orgânica: use esterco ou composto antes de plantar.");
+            }
+            if (perfil == Perfil.AIPIM && contexto.saturacaoBases() != null && contexto.saturacaoBases().intValue() < 50) {
+                pontos += 5;
+                positivos.add("O aipim tolera bem solo ácido.");
+            }
             if (materiaOrganicaBaixa && perfil.hortalica) {
                 pontos -= 10;
                 cuidados.add("Hortaliças precisam de solo rico em matéria orgânica: use esterco ou composto.");

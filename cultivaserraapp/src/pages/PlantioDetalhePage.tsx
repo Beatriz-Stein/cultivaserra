@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { plantioService } from "../services/plantioService";
 import type { Plantio, StatusPlantio, TipoOcorrenciaPlantio } from "../types/domain";
+import { fotoDaCultura } from "../utils/culturas";
 import {
   corDaOcorrencia,
   estiloStatusPlantio,
@@ -12,13 +13,13 @@ import {
   tiposOcorrencia,
 } from "../utils/plantio";
 
-const campo = "w-full rounded-2xl border border-mata/15 bg-white px-4 py-3 text-mata outline-none transition focus:border-folha focus:ring-2 focus:ring-folha/20";
+const campo = "w-full rounded-lg border border-mata/15 bg-white px-4 py-3 text-mata outline-none transition focus:border-folha focus:ring-2 focus:ring-folha/20";
 const rotulo = "mb-1.5 block text-sm font-semibold text-mata";
 
 function Info({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="rounded-2xl bg-neblina/60 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mata/50">{titulo}</p>
+    <div className="rounded-lg bg-[#f3f2ee] p-4">
+      <p className="text-xs font-semibold text-mata/50">{titulo}</p>
       <p className="mt-1 font-semibold text-mata">{valor}</p>
     </div>
   );
@@ -51,7 +52,7 @@ function FormularioOcorrencia({ plantioId, aoRegistrar }: { plantioId: number; a
   }
 
   return (
-    <form onSubmit={enviar} className="grid gap-4 rounded-2xl bg-neblina/50 p-4" noValidate>
+    <form onSubmit={enviar} className="grid gap-4 rounded-lg bg-[#f3f2ee] p-4" noValidate>
       <div>
         <p className={rotulo}>O que aconteceu?</p>
         <div className="flex flex-wrap gap-2">
@@ -95,7 +96,7 @@ function FormularioOcorrencia({ plantioId, aoRegistrar }: { plantioId: number; a
       <button
         type="submit"
         disabled={enviando}
-        className="justify-self-start rounded-full bg-folha px-5 py-3 text-sm font-semibold text-white transition hover:bg-mata disabled:opacity-60"
+        className="justify-self-start rounded-full bg-mata px-5 py-3 text-sm font-semibold text-white transition hover:bg-folha disabled:opacity-60"
       >
         {enviando ? "Salvando..." : "Adicionar registro"}
       </button>
@@ -138,8 +139,8 @@ function FormularioEncerramento({
   }
 
   return (
-    <form onSubmit={enviar} className="grid gap-4 rounded-3xl border-2 border-terra/30 bg-white p-6" noValidate>
-      <h2 className="font-display text-2xl text-mata">Encerrar plantio</h2>
+    <form onSubmit={enviar} className="grid gap-4 rounded-lg border-2 border-terra/30 bg-white p-6" noValidate>
+      <h2 className="font-semibold text-2xl text-mata">Encerrar plantio</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {[
           { valor: "COLHIDO" as const, titulo: "Colhido", texto: "A colheita foi feita." },
@@ -150,8 +151,8 @@ function FormularioEncerramento({
             type="button"
             onClick={() => setStatus(opcao.valor)}
             aria-pressed={status === opcao.valor}
-            className={`rounded-2xl border-2 p-4 text-left transition ${
-              status === opcao.valor ? "border-mata bg-mata text-white" : "border-mata/10 bg-neblina/50 text-mata hover:border-mata/30"
+            className={`rounded-lg border-2 p-4 text-left transition ${
+              status === opcao.valor ? "border-mata bg-mata text-white" : "border-mata/10 bg-[#f3f2ee] text-mata hover:border-mata/30"
             }`}
           >
             <p className="font-semibold">{opcao.titulo}</p>
@@ -247,12 +248,12 @@ export function PlantioDetalhePage() {
   }
 
   if (carregando) {
-    return <div className="h-96 animate-pulse rounded-3xl bg-mata/5" />;
+    return <div className="h-96 animate-pulse rounded-lg bg-mata/5" />;
   }
 
   if (!plantio) {
     return (
-      <div className="rounded-3xl bg-red-50 p-6 text-sm text-red-700">
+      <div className="rounded-lg bg-red-50 p-6 text-sm text-red-700">
         {erro ?? "Plantio não encontrado."}
         <Link to="/plantios" className="mt-3 block font-semibold underline">
           Voltar para plantios
@@ -272,14 +273,20 @@ export function PlantioDetalhePage() {
         / {plantio.culturaNome}
       </nav>
 
-      {mensagem && <div className="rounded-2xl bg-folha/15 px-5 py-3 text-sm font-semibold text-mata">{mensagem}</div>}
-      {erro && <div className="rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-700">{erro}</div>}
+      {mensagem && <div className="rounded-lg bg-folha/15 px-5 py-3 text-sm font-semibold text-mata">{mensagem}</div>}
+      {erro && <div className="rounded-lg bg-red-50 px-5 py-3 text-sm text-red-700">{erro}</div>}
 
-      <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
+      <section className="overflow-hidden rounded-lg border border-mata/10 bg-white p-6">
+        {fotoDaCultura(plantio.culturaNome) && (
+          <div className="relative -mx-6 -mt-6 mb-6 h-36 md:h-48">
+            <img src={fotoDaCultura(plantio.culturaNome)} alt={`Foto ilustrativa de ${plantio.culturaNome}`} className="h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+          </div>
+        )}
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-3xl text-mata md:text-4xl">{plantio.culturaNome}</h1>
+              <h1 className="text-xl font-semibold text-mata md:text-2xl">{plantio.culturaNome}</h1>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${estiloStatusPlantio[plantio.status]}`}>{plantio.statusDescricao}</span>
             </div>
             <p className="mt-1 text-sm text-mata/65">
@@ -307,7 +314,7 @@ export function PlantioDetalhePage() {
 
         {plantio.progresso !== undefined && plantio.progresso !== null && (
           <div className="mt-6">
-            <div className="flex justify-between text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">
+            <div className="flex justify-between text-xs font-semibold text-mata/50">
               <span>Plantio · {formatarData(plantio.dataInicio)}</span>
               <span>
                 {encerrado ? "Encerrado" : "Colheita"} · {formatarData(plantio.dataFim ?? plantio.dataPrevisaoColheita)}
@@ -325,7 +332,7 @@ export function PlantioDetalhePage() {
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Info titulo="Dias de lavoura" valor={plantio.diasDesdePlantio >= 0 ? `${plantio.diasDesdePlantio} dias` : "Ainda não plantado"} />
-          <Info titulo="Área plantada" valor={plantio.areaPlantada ? `${plantio.areaPlantada} ha` : "Não informada"} />
+          <Info titulo="Área plantada" valor={plantio.areaPlantada ? `${String(plantio.areaPlantada).replace(".", ",")} ha` : "Não informada"} />
           <Info titulo="Registros" valor={String(plantio.totalOcorrencias)} />
           <Info
             titulo="Produtividade"
@@ -333,7 +340,7 @@ export function PlantioDetalhePage() {
           />
         </div>
 
-        {plantio.observacoes && <p className="mt-4 rounded-2xl bg-neblina/40 p-4 text-sm text-mata/75">{plantio.observacoes}</p>}
+        {plantio.observacoes && <p className="mt-4 rounded-lg bg-[#f3f2ee] p-4 text-sm text-mata/75">{plantio.observacoes}</p>}
       </section>
 
       {encerrando && (
@@ -348,8 +355,8 @@ export function PlantioDetalhePage() {
         />
       )}
 
-      <section className="rounded-3xl border border-mata/10 bg-white/90 p-6">
-        <h2 className="font-display text-2xl text-mata">Acompanhamento</h2>
+      <section className="rounded-lg border border-mata/10 bg-white p-6">
+        <h2 className="font-semibold text-2xl text-mata">Acompanhamento</h2>
         <p className="mt-1 text-sm text-mata/65">Anote adubações, irrigações, pragas e tudo que acontecer na lavoura.</p>
 
         <div className="mt-5">
@@ -371,7 +378,7 @@ export function PlantioDetalhePage() {
                 <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full ring-4 ring-white ${corDaOcorrencia(ocorrencia.tipo)}`} />
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mata/50">
+                    <p className="text-xs font-semibold text-mata/50">
                       {formatarData(ocorrencia.dataOcorrencia)} · {ocorrencia.tipoDescricao}
                     </p>
                     <p className="mt-1 text-mata">{ocorrencia.descricao}</p>

@@ -61,7 +61,10 @@ public record DashboardResponseDTO(
             LocalDate ultimaAnaliseData,
             BigDecimal ph,
             BigDecimal saturacaoBases,
-            String situacao
+            String situacao,
+            Long plantioAtualId,
+            String culturaAtual,
+            Long diasParaColheita
     ) {
     }
 }

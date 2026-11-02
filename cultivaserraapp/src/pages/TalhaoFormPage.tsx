@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useParams } from "react-router-dom";
-import { PageHeader } from "../components/PageHeader";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Aviso, Campo, Migalhas, Secao, classeBotaoPrimario, classeBotaoSecundario, classeCampo } from "../components/Formulario";
+import { analiseSoloService } from "../services/analiseSoloService";
 import { talhaoOpcaoService, type OpcaoSelect } from "../services/talhaoOpcaoService";
 import { talhaoService } from "../services/talhaoService";
+import type { Talhao } from "../types/domain";
+import { comVirgula, mensagemDeErro } from "../utils/plantio";
 
 const optionalNumber = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) {
@@ -15,33 +18,56 @@ const optionalNumber = z.preprocess((value) => {
     return value.replace(",", ".");
   }
   return value;
-}, z.coerce.number().optional());
-
-const optionalString = z.preprocess((value) => {
-  if (value === "" || value === null || value === undefined) {
-    return undefined;
-  }
-  return value;
-}, z.string().optional());
+}, z.coerce.number({ invalid_type_error: "Use apenas números. Ex.: 2,5" }).positive("Informe um valor maior que zero.").optional());
 
 const schema = z.object({
-  nome: z.string().min(2, "Informe o nome do talhão."),
+  nome: z.string().trim().min(2, "Dê um nome ao talhão. Ex.: Talhão do café."),
   area: optionalNumber,
-  tipoSoloId: optionalNumber,
-  tipoIrrigacaoId: optionalNumber,
-  altitude: optionalNumber,
-  declividade: optionalNumber,
-  exposicaoSolar: optionalString,
-  riscoErosao: optionalString,
-  observacoes: optionalString,
+  observacoes: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
 
-type Feedback = {
-  tipo: "sucesso" | "erro";
-  mensagem: string;
-};
+/**
+ * Perguntas simples no lugar de declividade (%) e risco de erosão: o produtor sabe dizer se a área é
+ * plana ou morro, e o sistema traduz para os valores usados nos avisos de erosão e nas sugestões.
+ */
+const terrenos = [
+  { valor: "PLANO", titulo: "Plano", texto: "Quase sem subida", declividade: 3, risco: "BAIXO", icone: "M3 17h18" },
+  { valor: "INCLINADO", titulo: "Um pouco inclinado", texto: "Subida leve", declividade: 12, risco: "MEDIO", icone: "M3 18 21 11" },
+  { valor: "MORRO", titulo: "Morro forte", texto: "Ladeira, encosta", declividade: 30, risco: "ALTO", icone: "M3 19 21 5" },
+] as const;
+
+type Terreno = (typeof terrenos)[number]["valor"];
+
+/** Textos do dia a dia para cada tipo de irrigação cadastrado no sistema (casados pelo nome). */
+const explicacaoIrrigacao: Array<{ chave: string; titulo: string; texto: string }> = [
+  { chave: "sequeiro", titulo: "Só da chuva", texto: "Não tem irrigação" },
+  { chave: "gotejamento", titulo: "Gotejamento", texto: "Mangueira que pinga no pé" },
+  { chave: "aspers", titulo: "Aspersor", texto: "Molha por cima, como chuva" },
+  { chave: "piv", titulo: "Pivô", texto: "Braço grande que gira" },
+];
+
+function nomeDaOpcao(opcao: OpcaoSelect) {
+  return opcao.label.split("->")[0].trim();
+}
+
+function textosDaIrrigacao(opcao: OpcaoSelect) {
+  const nome = nomeDaOpcao(opcao)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+  return explicacaoIrrigacao.find((item) => nome.includes(item.chave)) ?? { titulo: nomeDaOpcao(opcao), texto: "" };
+}
+
+function terrenoDoTalhao(talhao: Talhao): Terreno | undefined {
+  if (talhao.riscoErosao === "BAIXO") return "PLANO";
+  if (talhao.riscoErosao === "MEDIO") return "INCLINADO";
+  if (talhao.riscoErosao === "ALTO") return "MORRO";
+  if (talhao.declividade == null) return undefined;
+  if (talhao.declividade <= 5) return "PLANO";
+  return talhao.declividade <= 20 ? "INCLINADO" : "MORRO";
+}
 
 function permitirDecimal(input: HTMLInputElement) {
   input.value = input.value
@@ -50,10 +76,78 @@ function permitirDecimal(input: HTMLInputElement) {
     .replace(/(,.*),/g, "$1");
 }
 
-function normalizarDecimal(input: HTMLInputElement) {
-  if (input.value) {
-    input.value = input.value.replace(",", ".");
+function Opcao({ marcada, titulo, texto, icone, onClick }: { marcada: boolean; titulo: string; texto: string; icone?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={marcada}
+      onClick={onClick}
+      className={`flex min-h-[64px] items-center gap-3 rounded-lg border-2 px-4 py-3 text-left transition ${
+        marcada ? "border-mata bg-folha/10" : "border-black/10 bg-white hover:border-mata/40"
+      }`}
+    >
+      {icone && (
+        <svg className="h-7 w-7 shrink-0 text-mata" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d={icone} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      <span>
+        <span className="block font-semibold text-mata">{titulo}</span>
+        {texto && <span className="block text-xs text-mata/60">{texto}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** Depois de cadastrar: o próximo passo é a análise de solo, de preferência enviando o PDF para a leitura automática. */
+function Sucesso({ talhao }: { talhao: Talhao }) {
+  const navigate = useNavigate();
+  const entrada = useRef<HTMLInputElement>(null);
+  const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviarLaudo(evento: ChangeEvent<HTMLInputElement>) {
+    const arquivo = evento.target.files?.[0];
+    evento.target.value = "";
+    if (!arquivo) return;
+    setErro(null);
+    setLendo(true);
+    try {
+      const lida = await analiseSoloService.importar(talhao.propriedadeId, talhao.id, arquivo);
+      navigate(`/analises-solo/${lida.analiseId}/editar`, { state: { conferirLeitura: true, avisos: lida.avisos ?? [] } });
+    } catch {
+      setErro("Não foi possível ler o laudo. Confira se é o PDF do laboratório ou digite os valores.");
+      setLendo(false);
+    }
   }
+
+  return (
+    <div className="mx-auto max-w-lg rounded-lg border border-black/10 bg-white p-8 text-center">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-folha/15 text-2xl text-mata">✓</span>
+      <h1 className="mt-4 text-xl font-semibold text-mata">Talhão cadastrado</h1>
+      <p className="mt-1 text-sm text-mata/65">
+        <strong>{talhao.nome}</strong> foi salvo. Agora registre a análise de solo: com ela o sistema mostra o que a terra precisa e o que plantar.
+      </p>
+      {erro && (
+        <div className="mt-4 text-left">
+          <Aviso tipo="erro">{erro}</Aviso>
+        </div>
+      )}
+      <div className="mt-6 grid gap-2">
+        <button type="button" className={classeBotaoPrimario} disabled={lendo} onClick={() => entrada.current?.click()}>
+          {lendo ? "Lendo o laudo, aguarde..." : "Enviar o laudo em PDF"}
+        </button>
+        <input ref={entrada} type="file" accept="application/pdf,.pdf" className="hidden" onChange={enviarLaudo} />
+        <p className="text-xs text-mata/55">O sistema lê o laudo do laboratório sozinho e você só confere os números.</p>
+        <Link to={`/talhoes/${talhao.id}/analises-solo/nova`} className={`${classeBotaoSecundario} mt-2`}>
+          Digitar os valores do laudo
+        </Link>
+        <Link to="/propriedades" className="mt-1 text-sm font-semibold text-mata/60 hover:text-mata">
+          Fazer depois
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export function TalhaoFormPage() {
@@ -63,194 +157,166 @@ export function TalhaoFormPage() {
     register,
     handleSubmit,
     reset,
-    formState: { isSubmitting },
+    formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
   const [propriedadeDoTalhaoId, setPropriedadeDoTalhaoId] = useState<string | undefined>(propriedadeId);
-  const [tiposSolo, setTiposSolo] = useState<OpcaoSelect[]>([]);
-  const [tiposIrrigacao, setTiposIrrigacao] = useState<OpcaoSelect[]>([]);
-  const [exposicoesSolares, setExposicoesSolares] = useState<OpcaoSelect[]>([]);
-  const [riscosErosao, setRiscosErosao] = useState<OpcaoSelect[]>([]);
-  const [carregandoOpcoes, setCarregandoOpcoes] = useState(true);
-  const [erroOpcoes, setErroOpcoes] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [original, setOriginal] = useState<Talhao | null>(null);
+  const [terreno, setTerreno] = useState<Terreno | undefined>();
+  const [irrigacaoId, setIrrigacaoId] = useState<string | undefined>();
+  const [irrigacoes, setIrrigacoes] = useState<OpcaoSelect[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [criado, setCriado] = useState<Talhao | null>(null);
 
   useEffect(() => {
-    let ativo = true;
-
-    Promise.all([
-      talhaoOpcaoService.listarTiposSolo(),
-      talhaoOpcaoService.listarTiposIrrigacao(),
-      talhaoOpcaoService.listarExposicoesSolares(),
-      talhaoOpcaoService.listarRiscosErosao(),
-    ])
-      .then(([tiposSoloData, tiposIrrigacaoData, exposicoesSolaresData, riscosErosaoData]) => {
-        if (!ativo) return;
-        setTiposSolo(tiposSoloData);
-        setTiposIrrigacao(tiposIrrigacaoData);
-        setExposicoesSolares(exposicoesSolaresData);
-        setRiscosErosao(riscosErosaoData);
-        setErroOpcoes(null);
-      })
-      .catch(() => {
-        if (!ativo) return;
-        setErroOpcoes("Não foi possível carregar as opções do formulário.");
-      })
-      .finally(() => {
-        if (ativo) {
-          setCarregandoOpcoes(false);
-        }
-      });
-
-    return () => {
-      ativo = false;
-    };
+    talhaoOpcaoService
+      .listarTiposIrrigacao()
+      .then(setIrrigacoes)
+      .catch(() => setErro("Não foi possível carregar as opções de irrigação. Recarregue a página."));
   }, []);
 
   useEffect(() => {
     if (!talhaoId) return;
 
-    talhaoService.buscar(Number(talhaoId)).then((talhao) => {
-      setPropriedadeDoTalhaoId(String(talhao.propriedadeId));
-      reset({
-        nome: talhao.nome,
-        area: talhao.area,
-        tipoSoloId: talhao.tipoSoloId,
-        tipoIrrigacaoId: talhao.tipoIrrigacaoId,
-        altitude: talhao.altitude,
-        declividade: talhao.declividade,
-        exposicaoSolar: talhao.exposicaoSolar,
-        riscoErosao: talhao.riscoErosao,
-        observacoes: talhao.observacoes,
-      });
-    });
+    talhaoService
+      .buscar(Number(talhaoId))
+      .then((talhao) => {
+        setOriginal(talhao);
+        setPropriedadeDoTalhaoId(String(talhao.propriedadeId));
+        setTerreno(terrenoDoTalhao(talhao));
+        setIrrigacaoId(talhao.tipoIrrigacaoId ? String(talhao.tipoIrrigacaoId) : undefined);
+        reset({ nome: talhao.nome, area: comVirgula(talhao.area), observacoes: talhao.observacoes ?? "" });
+      })
+      .catch(() => setErro("Não foi possível carregar o talhão."));
   }, [reset, talhaoId]);
 
   useEffect(() => {
-    if (!feedback) return;
-
-    const timer = window.setTimeout(() => setFeedback(null), 3000);
+    if (!mensagem) return;
+    const timer = window.setTimeout(() => setMensagem(null), 4000);
     return () => window.clearTimeout(timer);
-  }, [feedback]);
+  }, [mensagem]);
 
   async function onSubmit(values: FormValues) {
     if (!propriedadeDoTalhaoId && !talhaoId) return;
+    setErro(null);
+
+    const escolhido = terrenos.find((item) => item.valor === terreno);
+    // Se a pessoa não mexeu no terreno, mantém a declividade exata que já estava salva.
+    const mesmoTerreno = original && terrenoDoTalhao(original) === terreno;
+    const dados = {
+      nome: values.nome.trim(),
+      area: values.area,
+      observacoes: values.observacoes?.trim() || undefined,
+      tipoIrrigacaoId: irrigacaoId ? Number(irrigacaoId) : undefined,
+      declividade: mesmoTerreno ? original.declividade : escolhido?.declividade,
+      riscoErosao: escolhido?.risco,
+      // Campos técnicos que saíram do formulário: na edição, continuam com o valor que já estava salvo.
+      altitude: original?.altitude,
+      tipoSoloId: original?.tipoSoloId,
+      exposicaoSolar: original?.exposicaoSolar,
+    };
 
     try {
       if (talhaoId) {
-        await talhaoService.atualizar(Number(talhaoId), values);
+        const salvo = await talhaoService.atualizar(Number(talhaoId), dados);
+        setOriginal(salvo);
+        setMensagem("Alterações salvas.");
       } else if (propriedadeDoTalhaoId) {
-        await talhaoService.criar(Number(propriedadeDoTalhaoId), values);
+        setCriado(await talhaoService.criar(Number(propriedadeDoTalhaoId), dados));
       }
-      setFeedback({ tipo: "sucesso", mensagem: "Os dados do talhão foram salvos!" });
-    } catch {
-      setFeedback({ tipo: "erro", mensagem: "Os dados do talhão não foram salvos!" });
+    } catch (falha) {
+      setErro(mensagemDeErro(falha, "Não foi possível salvar o talhão. Confira os dados e tente novamente."));
     }
   }
 
-  function voltar() {
-    navigate("/propriedades");
+  if (criado) {
+    return <Sucesso talhao={criado} />;
   }
 
   return (
-    <div>
-      <PageHeader
-        title={talhaoId ? "Editar talhão" : "Novo talhão"}
-        subtitle="Cadastre características físicas e de manejo do talhão."
-      />
+    <div className="mx-auto max-w-3xl">
+      <Migalhas itens={[{ rotulo: "Propriedades", para: "/propriedades" }, { rotulo: talhaoId ? "Editar talhão" : "Novo talhão" }]} />
+      <h1 className="text-xl font-semibold text-mata md:text-2xl">{talhaoId ? "Editar talhão" : "Novo talhão"}</h1>
+      <p className="mb-5 mt-1 text-sm text-mata/60">Talhão é cada área de plantio da propriedade, como "Talhão do café" ou "Horta de baixo".</p>
 
-      {feedback && (
-        <div
-          className={`mb-4 rounded-2xl px-5 py-3 text-sm font-semibold text-white ${
-            feedback.tipo === "sucesso" ? "bg-green-600" : "bg-red-600"
-          }`}
-        >
-          {feedback.mensagem}
+      <div className="mb-4 grid gap-2">
+        {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
+        {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="rounded-lg border border-black/10 bg-white" noValidate>
+        <Secao titulo="Nome e tamanho">
+          <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+            <Campo id="nome" rotulo="Nome do talhão" obrigatorio erro={errors.nome?.message}>
+              <input id="nome" className={classeCampo} placeholder="Ex.: Talhão do café" {...register("nome")} />
+            </Campo>
+            <Campo id="area" rotulo="Tamanho" opcional unidade="ha" dica="1 hectare é mais ou menos um campo de futebol." erro={errors.area?.message}>
+              <input
+                id="area"
+                className={`${classeCampo} pr-10`}
+                inputMode="decimal"
+                placeholder="Ex.: 2,5"
+                {...register("area")}
+                onInput={(event) => permitirDecimal(event.currentTarget)}
+              />
+            </Campo>
+          </div>
+        </Secao>
+
+        <Secao titulo="Como é o terreno?" descricao="Ajuda o sistema a avisar sobre erosão. Escolha o que parece mais com a área.">
+          <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Como é o terreno">
+            {terrenos.map((item) => (
+              <Opcao
+                key={item.valor}
+                marcada={terreno === item.valor}
+                titulo={item.titulo}
+                texto={item.texto}
+                icone={item.icone}
+                onClick={() => setTerreno(terreno === item.valor ? undefined : item.valor)}
+              />
+            ))}
+          </div>
+        </Secao>
+
+        <Secao titulo="Como a água chega nas plantas?" descricao="Hortaliças precisam de irrigação; outras culturas vivem só com a chuva.">
+          <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Irrigação">
+            {irrigacoes.map((opcao) => {
+              const textos = textosDaIrrigacao(opcao);
+              return (
+                <Opcao
+                  key={opcao.value}
+                  marcada={irrigacaoId === opcao.value}
+                  titulo={textos.titulo}
+                  texto={textos.texto}
+                  onClick={() => setIrrigacaoId(irrigacaoId === opcao.value ? undefined : opcao.value)}
+                />
+              );
+            })}
+          </div>
+        </Secao>
+
+        <Secao titulo="Observações">
+          <textarea
+            id="observacoes"
+            rows={3}
+            className={classeCampo}
+            placeholder="Ex.: plantio em nível, nascente perto da divisa."
+            aria-label="Observações"
+            {...register("observacoes")}
+          />
+        </Secao>
+
+        <div className="border-t border-black/10 bg-[#f3f2ee] px-5 py-4 text-sm text-mata/70 md:px-6">
+          <strong className="text-mata">E o solo?</strong> Acidez, nutrientes e textura vêm da análise de solo. Depois de salvar, envie o laudo em
+          PDF e o sistema lê os números sozinho.
         </div>
-      )}
 
-      {erroOpcoes && <div className="mb-4 rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-700">{erroOpcoes}</div>}
-
-      <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSubmit(onSubmit)}>
-        <input className="rounded-2xl border p-3" placeholder="Nome do talhão" {...register("nome")} />
-        <input
-          type="text"
-          id="area"
-          className="rounded-2xl border p-3"
-          inputMode="decimal"
-          pattern="[0-9]+([,.][0-9]+)?"
-          placeholder="Área (hectares)"
-          {...register("area")}
-          onInput={(event) => permitirDecimal(event.currentTarget)}
-          onBlur={(event) => normalizarDecimal(event.currentTarget)}
-        />
-
-        <select className="rounded-2xl border p-3" disabled={carregandoOpcoes} {...register("tipoSoloId")}>
-          <option value="">Tipo de solo</option>
-          {tiposSolo.map((tipoSolo) => (
-            <option key={tipoSolo.value} value={tipoSolo.value}>
-              {tipoSolo.label}
-            </option>
-          ))}
-        </select>
-
-        <select className="rounded-2xl border p-3" disabled={carregandoOpcoes} {...register("tipoIrrigacaoId")}>
-          <option value="">Tipo de irrigação</option>
-          {tiposIrrigacao.map((tipoIrrigacao) => (
-            <option key={tipoIrrigacao.value} value={tipoIrrigacao.value}>
-              {tipoIrrigacao.label}
-            </option>
-          ))}
-        </select>
-
-        <input
-          type="text"
-          id="altitude"
-          className="rounded-2xl border p-3"
-          inputMode="decimal"
-          pattern="[0-9]+([,.][0-9]+)?"
-          placeholder="Altitude (metros)"
-          {...register("altitude")}
-          onInput={(event) => permitirDecimal(event.currentTarget)}
-          onBlur={(event) => normalizarDecimal(event.currentTarget)}
-        />
-        <input
-          type="text"
-          id="declividade"
-          className="rounded-2xl border p-3"
-          inputMode="decimal"
-          pattern="[0-9]+([,.][0-9]+)?"
-          placeholder="Declividade (%)"
-          {...register("declividade")}
-          onInput={(event) => permitirDecimal(event.currentTarget)}
-          onBlur={(event) => normalizarDecimal(event.currentTarget)}
-        />
-
-        <select className="rounded-2xl border p-3" disabled={carregandoOpcoes} {...register("exposicaoSolar")}>
-          <option value="">Exposição solar</option>
-          {exposicoesSolares.map((exposicaoSolar) => (
-            <option key={exposicaoSolar.value} value={exposicaoSolar.value}>
-              {exposicaoSolar.label}
-            </option>
-          ))}
-        </select>
-
-        <select className="rounded-2xl border p-3" disabled={carregandoOpcoes} {...register("riscoErosao")}>
-          <option value="">Risco de erosão</option>
-          {riscosErosao.map((riscoErosao) => (
-            <option key={riscoErosao.value} value={riscoErosao.value}>
-              {riscoErosao.label}
-            </option>
-          ))}
-        </select>
-
-        <textarea className="rounded-2xl border p-3 md:col-span-2" placeholder="Observações" {...register("observacoes")} />
-
-        <div className="flex justify-end gap-3 md:col-span-2">
-          <button type="button" className="rounded-2xl border border-mata px-5 py-3 font-semibold text-mata" disabled={isSubmitting} onClick={voltar}>
-            Voltar
+        <div className="flex flex-col-reverse gap-2 border-t border-black/10 p-5 sm:flex-row sm:justify-end md:p-6">
+          <button type="button" className={classeBotaoSecundario} disabled={isSubmitting} onClick={() => navigate("/propriedades")}>
+            Cancelar
           </button>
-          <button className="rounded-2xl bg-mata px-5 py-3 font-semibold text-white" disabled={isSubmitting}>
-            Salvar
+          <button type="submit" className={classeBotaoPrimario} disabled={isSubmitting}>
+            {isSubmitting ? "Salvando..." : talhaoId ? "Salvar alterações" : "Salvar talhão"}
           </button>
         </div>
       </form>

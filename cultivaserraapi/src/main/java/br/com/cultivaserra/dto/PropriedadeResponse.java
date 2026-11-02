@@ -17,6 +17,7 @@ public record PropriedadeResponse(
         BigDecimal altitude,
         BigDecimal declividade,
         String observacoes,
+        String foto,
         LocalDateTime dataCriacao,
         LocalDateTime dataAtualizacao
 ) {

@@ -72,25 +72,25 @@ export function FertilidadeSoloPage() {
       </nav>
 
       <div className="mb-6">
-        <h1 className="font-display text-3xl text-mata md:text-4xl">Resultado da análise de solo</h1>
+        <h1 className="text-xl font-semibold text-mata md:text-2xl">Resultado da análise de solo</h1>
         <p className="mt-2 text-mata/70">Entenda, em palavras simples, como está a terra deste talhão e o que fazer.</p>
       </div>
 
       {carregando && (
         <div className="grid gap-4">
-          <div className="h-44 animate-pulse rounded-[2rem] bg-mata/5" />
-          <div className="h-64 animate-pulse rounded-[2rem] bg-mata/5" />
+          <div className="h-44 animate-pulse rounded-lg bg-mata/5" />
+          <div className="h-64 animate-pulse rounded-lg bg-mata/5" />
         </div>
       )}
 
       {!carregando && semAnalise && (
-        <div className="rounded-[2rem] border border-dashed border-mata/20 bg-white/80 p-8 text-center">
-          <h2 className="font-display text-2xl text-mata">Este talhão ainda não tem análise de solo</h2>
+        <div className="rounded-lg border border-dashed border-mata/20 bg-white/80 p-8 text-center">
+          <h2 className="font-semibold text-2xl text-mata">Este talhão ainda não tem análise de solo</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-mata/65">
             Leve uma amostra de terra a um laboratório e cadastre o resultado aqui. Você também pode enviar o PDF do laudo na tela de Propriedades.
           </p>
           <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link to={`/talhoes/${talhaoId}/analises-solo/nova`} className="rounded-full bg-folha px-6 py-3 text-sm font-semibold text-white hover:bg-mata">
+            <Link to={`/talhoes/${talhaoId}/analises-solo/nova`} className="rounded-full bg-mata px-6 py-3 text-sm font-semibold text-white hover:bg-folha">
               Digitar resultado
             </Link>
             <Link to="/propriedades" className="rounded-full border border-mata/20 px-6 py-3 text-sm font-semibold text-mata hover:bg-neblina">
@@ -100,7 +100,7 @@ export function FertilidadeSoloPage() {
         </div>
       )}
 
-      {!carregando && erro && <div className="rounded-3xl bg-orange-50 p-5 text-sm text-orange-900">{erro}</div>}
+      {!carregando && erro && <div className="rounded-lg bg-orange-50 p-5 text-sm text-orange-900">{erro}</div>}
 
       {!carregando && fertilidade && <FertilidadeSoloCard fertilidade={fertilidade} analise={analise} />}
     </div>

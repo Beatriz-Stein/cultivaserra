@@ -13,6 +13,7 @@ public record PropriedadeRequest(
         BigDecimal areaCultivavel,
         BigDecimal altitude,
         BigDecimal declividade,
-        String observacoes
+        String observacoes,
+        @Size(max = 3_000_000, message = "A foto é grande demais. Escolha outra ou tire uma nova.") String foto
 ) {
 }

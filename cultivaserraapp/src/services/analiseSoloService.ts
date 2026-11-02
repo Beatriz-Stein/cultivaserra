@@ -18,6 +18,9 @@ export const analiseSoloService = {
     const { data } = await api.put<AnaliseSolo>(`/analises-solo/${id}`, payload);
     return data;
   },
+  async remover(id: number) {
+    await api.delete(`/analises-solo/${id}`);
+  },
   async importar(propriedadeId: number, talhaoId: number, arquivo: File) {
     const formData = new FormData();
     formData.append("arquivo", arquivo);

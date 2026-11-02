@@ -45,7 +45,7 @@ class SugestaoPlantioServiceTest {
     private final Cultura cafe = cultura(1L, "Café arábica", "Rubiaceae");
     private final Cultura feijao = cultura(3L, "Feijão", "Fabaceae");
     private final Cultura tomate = cultura(4L, "Tomate", "Solanaceae");
-    private final Cultura cobertura = cultura(7L, "Planta de cobertura / Adubação verde", "Diversas");
+    private final Cultura cobertura = cultura(7L, "Adubação verde", "Diversas");
 
     @BeforeEach
     void setUp() {
@@ -105,8 +105,46 @@ class SugestaoPlantioServiceTest {
 
         assertThat(resposta.situacaoSolo()).contains("ácido");
         assertThat(resposta.preparoSolo()).anyMatch(texto -> texto.contains("calcário"));
-        assertThat(resposta.sugestoes().getFirst().culturaNome()).isEqualTo("Planta de cobertura / Adubação verde");
+        assertThat(resposta.sugestoes().getFirst().culturaNome()).isEqualTo("Adubação verde");
         assertThat(sugestao(resposta, "Tomate").cuidados()).anyMatch(texto -> texto.contains("irrigação"));
+    }
+
+    @Test
+    void deveConsiderarAltitudeParaBananaEPimentaDoReino() {
+        Cultura banana = cultura(8L, "Banana-prata", "Musaceae");
+        Cultura pimenta = cultura(13L, "Pimenta-do-reino", "Piperaceae");
+        when(culturaRepository.findAll()).thenReturn(List.of(banana, pimenta));
+
+        preparar(talhao("1100", null, "Sequeiro"), null, List.of());
+        SugestaoPlantioResponseDTO serraAlta = service.sugerir(1L);
+
+        assertThat(sugestao(serraAlta, "Banana-prata").cuidados()).anyMatch(texto -> texto.contains("geada"));
+        assertThat(sugestao(serraAlta, "Pimenta-do-reino").cuidados()).anyMatch(texto -> texto.contains("precisa de calor"));
+
+        preparar(talhao("300", null, "Sequeiro"), null, List.of());
+        SugestaoPlantioResponseDTO baixada = service.sugerir(1L);
+
+        assertThat(sugestao(baixada, "Banana-prata").pontuacao()).isGreaterThan(sugestao(serraAlta, "Banana-prata").pontuacao());
+        assertThat(sugestao(baixada, "Pimenta-do-reino").pontosPositivos()).anyMatch(texto -> texto.contains("calor"));
+    }
+
+    @Test
+    void deveEvitarRepetirBananaDeOutraVariedadeNoMesmoTalhao() {
+        Cultura prata = cultura(8L, "Banana-prata", "Musaceae");
+        Cultura nanica = cultura(9L, "Banana-nanica", "Musaceae");
+        Cultura gengibre = cultura(12L, "Gengibre", "Zingiberaceae");
+        when(culturaRepository.findAll()).thenReturn(List.of(nanica, gengibre));
+        Talhao talhao = talhao("600", null, "Sequeiro");
+        Plantio prataAnterior = Plantio.builder()
+                .id(9L).talhao(talhao).cultura(prata)
+                .dataInicio(LocalDate.now().minusDays(500)).dataFim(LocalDate.now().minusDays(30))
+                .status(StatusPlantioEnum.COLHIDO).build();
+        preparar(talhao, null, List.of(prataAnterior));
+
+        SugestaoPlantioResponseDTO resposta = service.sugerir(1L);
+
+        assertThat(sugestao(resposta, "Banana-nanica").cuidados()).anyMatch(texto -> texto.contains("mesma família"));
+        assertThat(sugestao(resposta, "Gengibre").pontosPositivos()).anyMatch(texto -> texto.contains("região serrana"));
     }
 
     private void preparar(Talhao talhao, AnaliseSolo analise, List<Plantio> plantios) {

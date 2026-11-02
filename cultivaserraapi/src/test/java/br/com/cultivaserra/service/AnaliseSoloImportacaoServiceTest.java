@@ -3,6 +3,8 @@ package br.com.cultivaserra.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -85,7 +87,7 @@ class AnaliseSoloImportacaoServiceTest {
         when(usuarioService.getUsuarioAutenticado()).thenReturn(usuario);
         when(propriedadeService.obterEntidadeDoUsuario(1L)).thenReturn(propriedade);
         when(talhaoRepository.findById(3L)).thenReturn(Optional.of(talhao));
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(arquivo)).thenReturn(jsonValido());
+        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn(jsonValido());
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(10L);
@@ -107,13 +109,42 @@ class AnaliseSoloImportacaoServiceTest {
     }
 
     @Test
+    void deveAvisarQuandoOLaudoTemVariasAmostrasEDeixarEmBrancoValorImpossivel() throws Exception {
+        prepararEntidades();
+        MockMultipartFile arquivo = pdfValido();
+        String json = jsonValido()
+                .replace("\"valor\": 31.56,", "\"valor\": 31.56, \"total_amostras\": 3, \"textura\": \"Argilosa\", \"profundidade\": \"0-20\",")
+                .replace("\"ph\": 5.1", "\"ph\": 51")
+                .replace("\"materia_organica\": 1.9", "\"materia_organica\": 1.9, \"enxofre\": 7, \"p_rem\": 28");
+        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), eq("Talhão Café 01"))).thenReturn(json);
+        when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
+            AnaliseSolo analise = invocation.getArgument(0);
+            analise.setId(11L);
+            return analise;
+        });
+        when(analiseSoloRepository.save(any(AnaliseSolo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.importar(1L, 3L, arquivo);
+
+        assertThat(response.avisos().getFirst()).contains("3 amostras").contains("Área 1");
+        assertThat(response.avisos()).anyMatch(aviso -> aviso.startsWith("pH"));
+        ArgumentCaptor<AnaliseSolo> captor = ArgumentCaptor.forClass(AnaliseSolo.class);
+        verify(analiseSoloRepository).saveAndFlush(captor.capture());
+        AnaliseSolo salva = captor.getValue();
+        assertThat(salva.getPh()).isNull();
+        assertThat(salva.getEnxofre()).isEqualByComparingTo("7");
+        assertThat(salva.getPRem()).isEqualByComparingTo("28");
+        assertThat(salva.getTextura()).isEqualTo("Argilosa");
+    }
+
+    @Test
     void deveRecusarArquivoVazio() {
         MockMultipartFile arquivo = new MockMultipartFile("arquivo", "analise.pdf", "application/pdf", new byte[0]);
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("vazio");
-        verify(openAiAnaliseSoloService, never()).extrairJsonDoPdf(any());
+        verify(openAiAnaliseSoloService, never()).extrairJsonDoPdf(any(), any());
     }
 
     @Test
@@ -138,7 +169,7 @@ class AnaliseSoloImportacaoServiceTest {
     void deveRecusarJsonSemDataENaoSalvarArquivo() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(arquivo)).thenReturn(jsonSemData());
+        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn(jsonSemData());
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
@@ -151,11 +182,11 @@ class AnaliseSoloImportacaoServiceTest {
     void deveRecusarJsonInvalido() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(arquivo)).thenReturn("{json invalido");
+        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn("{json invalido");
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
-                .hasMessageContaining("JSON inválido");
+                .hasMessageContaining("formato inesperado");
     }
 
     @Test

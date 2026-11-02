@@ -22,7 +22,9 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,15 @@ public class DashboardService {
                 ? List.of()
                 : talhaoRepository.findByPropriedadeIdIn(propriedades.stream().map(Propriedade::getId).toList());
 
+        LocalDate hoje = LocalDate.now();
+        List<Plantio> plantiosAtivos = plantioRepository.findByTalhaoPropriedadeUsuarioIdOrderByDataInicioDesc(usuarioId)
+                .stream()
+                .filter(plantio -> !PlantioService.statusAtual(plantio).isEncerrado())
+                .toList();
+        // Plantio mais recente em andamento de cada talhão
+        Map<Long, Plantio> plantioPorTalhao = new HashMap<>();
+        plantiosAtivos.forEach(plantio -> plantioPorTalhao.putIfAbsent(plantio.getTalhao().getId(), plantio));
+
         List<Alerta> alertas = new ArrayList<>();
         List<SituacaoTalhao> situacoes = new ArrayList<>();
         AnaliseSolo ultimaAnaliseGeral = null;
@@ -71,9 +82,9 @@ public class DashboardService {
 
             if (analises.isEmpty()) {
                 talhoesSemAnalise++;
-                alertas.add(alerta("SEM_ANALISE", SEVERIDADE_MEDIA, "Talhão sem análise de solo",
-                        "Cadastre ou importe o laudo para acompanhar a fertilidade deste talhão.", talhao));
-                situacoes.add(situacao(talhao, null, null, "SEM_ANALISE"));
+                alertas.add(alerta("SEM_ANALISE", SEVERIDADE_MEDIA, "Falta a análise de solo",
+                        "Sem ela não dá para saber como está a terra nem o que plantar.", talhao));
+                situacoes.add(situacao(talhao, null, null, "SEM_ANALISE", plantioPorTalhao.get(talhao.getId()), hoje));
                 adicionarAlertaErosao(talhao, alertas);
                 continue;
             }
@@ -87,28 +98,22 @@ public class DashboardService {
             BigDecimal saturacaoBases = calcularSaturacaoBases(ultima);
 
             if (ultima.getDataAnalise().isBefore(LocalDate.now().minusMonths(MESES_VALIDADE_ANALISE))) {
-                alertas.add(alerta("ANALISE_ANTIGA", SEVERIDADE_MEDIA, "Análise de solo desatualizada",
+                alertas.add(alerta("ANALISE_ANTIGA", SEVERIDADE_MEDIA, "Análise de solo antiga",
                         "A última análise tem mais de " + MESES_VALIDADE_ANALISE + " meses. Recomenda-se uma nova coleta.", talhao));
             }
             if (menorQue(ultima.getPh(), PH_MINIMO) || menorQue(saturacaoBases, SATURACAO_BASES_MINIMA)) {
-                alertas.add(alerta("CALAGEM", SEVERIDADE_ALTA, "Solo ácido: avaliar calagem",
-                        "O pH ou a saturação por bases estão abaixo do ideal. Faça a correção antes do próximo plantio.", talhao));
+                alertas.add(alerta("CALAGEM", SEVERIDADE_ALTA, "Terra ácida: precisa de calcário",
+                        "Aplique calcário antes do próximo plantio para as plantas aproveitarem o adubo.", talhao));
             }
             if (maiorQue(ultima.getAluminio(), ALUMINIO_MAXIMO) || maiorQue(calcularSaturacaoAluminio(ultima), SATURACAO_ALUMINIO_MAXIMA)) {
-                alertas.add(alerta("ALUMINIO", SEVERIDADE_ALTA, "Alumínio elevado no solo",
-                        "O alumínio pode prejudicar as raízes. Culturas sensíveis devem esperar a correção do solo.", talhao));
+                alertas.add(alerta("ALUMINIO", SEVERIDADE_ALTA, "Alumínio alto na terra",
+                        "O alumínio queima as raízes. O calcário ajuda a corrigir.", talhao));
             }
             adicionarAlertaErosao(talhao, alertas);
 
             boolean temAtencao = alertas.size() > quantidadeAntes;
-            situacoes.add(situacao(talhao, ultima, saturacaoBases, temAtencao ? "ATENCAO" : "OK"));
+            situacoes.add(situacao(talhao, ultima, saturacaoBases, temAtencao ? "ATENCAO" : "OK", plantioPorTalhao.get(talhao.getId()), hoje));
         }
-
-        LocalDate hoje = LocalDate.now();
-        List<Plantio> plantiosAtivos = plantioRepository.findByTalhaoPropriedadeUsuarioIdOrderByDataInicioDesc(usuarioId)
-                .stream()
-                .filter(plantio -> !PlantioService.statusAtual(plantio).isEncerrado())
-                .toList();
 
         List<ProximaColheita> proximasColheitas = new ArrayList<>();
         for (Plantio plantio : plantiosAtivos) {
@@ -168,8 +173,8 @@ public class DashboardService {
 
     private void adicionarAlertaErosao(Talhao talhao, List<Alerta> alertas) {
         if (talhao.getRiscoErosao() == RiscoDeErosaoEnum.ALTO) {
-            alertas.add(alerta("EROSAO", SEVERIDADE_MEDIA, "Risco alto de erosão",
-                    "Mantenha o solo coberto e prefira plantio em nível neste talhão.", talhao));
+            alertas.add(alerta("EROSAO", SEVERIDADE_MEDIA, "Terreno com risco de erosão",
+                    "Mantenha a terra coberta com palhada e plante em nível.", talhao));
         }
     }
 
@@ -204,7 +209,9 @@ public class DashboardService {
         return new Alerta(tipo, severidade, titulo, mensagem, talhao.getId(), talhao.getNome(), talhao.getPropriedade().getNome(), null);
     }
 
-    private SituacaoTalhao situacao(Talhao talhao, AnaliseSolo ultima, BigDecimal saturacaoBases, String situacao) {
+    private SituacaoTalhao situacao(Talhao talhao, AnaliseSolo ultima, BigDecimal saturacaoBases, String situacao,
+                                    Plantio plantioAtual, LocalDate hoje) {
+        LocalDate previsao = plantioAtual == null ? null : plantioAtual.getDataPrevisaoColheita();
         return new SituacaoTalhao(
                 talhao.getId(),
                 talhao.getNome(),
@@ -215,7 +222,10 @@ public class DashboardService {
                 ultima == null ? null : ultima.getDataAnalise(),
                 ultima == null ? null : ultima.getPh(),
                 saturacaoBases,
-                situacao
+                situacao,
+                plantioAtual == null ? null : plantioAtual.getId(),
+                plantioAtual == null ? null : plantioAtual.getCultura().getNome(),
+                previsao == null ? null : ChronoUnit.DAYS.between(hoje, previsao)
         );
     }
 

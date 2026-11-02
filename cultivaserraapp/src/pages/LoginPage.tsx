@@ -1,20 +1,28 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Aviso, Campo, classeCampo } from "../components/Formulario";
 import { useAuth } from "../hooks/useAuth";
-import logoCultivaSerra from "../images/logo_cultivaserra.png";
+import { CarrosselAcesso } from "../components/CarrosselAcesso";
+import logo from "../images/logo_01.png";
+import { mensagemDeErro } from "../utils/plantio";
 
 const schema = z.object({
-  email: z.string().email("Informe um e-mail valido."),
-  senha: z.string().min(6, "A senha deve ter pelo menos 6 caracteres."),
+  email: z.string().trim().email("Informe um e-mail válido."),
+  senha: z.string().min(6, "A senha tem pelo menos 6 caracteres."),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  const [erro, setErro] = useState<string | null>(null);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const mensagemCadastro = (location.state as { mensagem?: string } | null)?.mensagem;
   const {
     register,
     handleSubmit,
@@ -22,37 +30,73 @@ export function LoginPage() {
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: FormValues) {
-    await login(values.email, values.senha);
-    navigate("/dashboard");
+    setErro(null);
+    try {
+      await login(values.email, values.senha);
+      navigate("/dashboard");
+    } catch (falha) {
+      const mensagem = mensagemDeErro(falha, "");
+      setErro(
+        mensagem === "Credenciais inválidas." || !mensagem
+          ? "E-mail ou senha incorretos. Confira e tente de novo."
+          : mensagem,
+      );
+    }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-serra px-4 font-body">
-      <div className="w-full max-w-md rounded-[2rem] bg-white/90 p-8 shadow-card">
-        <div className="mb-6 flex justify-center">
-          <img
-            src={logoCultivaSerra}
-            alt="CultivaSerra"
-            className="h-[84px] w-auto rounded-2xl object-contain md:h-[100px] lg:h-[116px]"
-          />
-        </div>
-        <h1 className="mt-8 font-display text-3xl text-mata">Entrar</h1>
-        <p className="mt-2 text-sm text-mata/70">Acompanhe suas decisoes agricolas com uma base simples e segura.</p>
-        <form className="mt-8 space-y-4" onSubmit={handleSubmit(onSubmit)}>
-          <input className="w-full rounded-2xl border p-3" placeholder="E-mail" {...register("email")} />
-          {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
-          <input className="w-full rounded-2xl border p-3" placeholder="Senha" type="password" {...register("senha")} />
-          {errors.senha && <p className="text-sm text-red-600">{errors.senha.message}</p>}
-          <button className="w-full rounded-2xl bg-mata px-4 py-3 font-semibold text-white" disabled={isSubmitting}>
-            {isSubmitting ? "Entrando..." : "Entrar"}
-          </button>
-        </form>
-        <p className="mt-6 text-sm text-mata/70">
-          Ainda nao tem conta?{" "}
-          <Link className="font-semibold text-terra" to="/registrar">
-            Criar acesso
+    <div className="min-h-screen bg-[#f3f2ee] font-body text-mata lg:grid lg:grid-cols-2">
+      <CarrosselAcesso className="h-64 sm:h-80 lg:sticky lg:top-0 lg:h-screen" />
+
+      <div className="flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm animate-subir">
+          <Link to="/" className="mb-8 flex items-center gap-2">
+            <img src={logo} alt="" className="h-10 w-10 rounded object-contain" />
+            <span className="text-lg font-semibold">CultivaSerra</span>
           </Link>
-        </p>
+
+          <h1 className="text-2xl font-semibold">Entrar</h1>
+          <p className="mt-1 text-sm text-mata/60">Acesse o acompanhamento da sua propriedade.</p>
+
+          <div className="mt-5 grid gap-2">
+            {mensagemCadastro && <Aviso tipo="sucesso">{mensagemCadastro}</Aviso>}
+            {erro && <Aviso tipo="erro">{erro}</Aviso>}
+          </div>
+
+          <form className="mt-4 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <Campo id="email" rotulo="E-mail" erro={errors.email?.message}>
+              <input id="email" type="email" autoComplete="email" className={classeCampo} placeholder="seu@email.com" {...register("email")} />
+            </Campo>
+            <Campo id="senha" rotulo="Senha" erro={errors.senha?.message}>
+              <div className="relative">
+                <input
+                  id="senha"
+                  type={mostrarSenha ? "text" : "password"}
+                  autoComplete="current-password"
+                  className={`${classeCampo} pr-20`}
+                  {...register("senha")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarSenha((atual) => !atual)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-mata/60 hover:text-mata"
+                >
+                  {mostrarSenha ? "Ocultar" : "Mostrar"}
+                </button>
+              </div>
+            </Campo>
+            <button className="mt-1 rounded-full bg-mata px-4 py-3 font-semibold text-white transition hover:bg-folha disabled:opacity-60" disabled={isSubmitting}>
+              {isSubmitting ? "Entrando..." : "Entrar"}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-mata/65">
+            Ainda não tem conta?{" "}
+            <Link className="font-semibold text-mata underline" to="/registrar">
+              Criar conta
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
