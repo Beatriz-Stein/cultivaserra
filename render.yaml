@@ -1,0 +1,32 @@
+# API do CultivaSerra no Render (plano gratuito). O banco MySQL fica no Aiven; as telas, no Vercel.
+# Passo a passo em DEPLOY.md.
+services:
+  - type: web
+    name: cultivaserra-api
+    runtime: docker
+    rootDir: cultivaserraapi
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: PORT
+        value: "8080"
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_JWT_EXPIRATION_MS
+        value: "86400000"
+      # Endereços do Vercel que podem chamar a API (o * cobre também as versões de teste do Vercel).
+      - key: FRONTEND_ORIGIN
+        value: https://*.vercel.app
+      # Preenchidos no painel do Render (não ficam no Git):
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
