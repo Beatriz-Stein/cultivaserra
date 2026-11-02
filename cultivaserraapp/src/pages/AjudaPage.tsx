@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 const passos = [
   { titulo: "Cadastre a propriedade", texto: "O nome do sítio e o município. Se quiser, escolha uma foto.", para: "/propriedades/nova", acao: "Cadastrar propriedade" },
   { titulo: "Cadastre os talhões", texto: "Cada área de plantio: nome, tamanho, como é o terreno e se tem irrigação.", para: "/propriedades", acao: "Ver propriedades" },
-  { titulo: "Registre a análise de solo", texto: "Envie o PDF do laboratório (o sistema lê os números sozinho) ou digite os valores.", para: "/propriedades", acao: "Escolher talhão" },
+  { titulo: "Registre a análise de solo", texto: "Envie o PDF do laboratório ou uma foto do laudo de papel (o sistema lê os números sozinho), ou digite os valores.", para: "/propriedades", acao: "Escolher talhão" },
   { titulo: "Veja o resultado e o que plantar", texto: "O sistema explica o que a terra precisa e sugere culturas, sempre dizendo o porquê.", para: "/recomendacoes", acao: "O que plantar" },
   { titulo: "Acompanhe o plantio até a colheita", texto: "Anote adubação, irrigação, pragas e o clima. No fim, registre a colheita.", para: "/plantios", acao: "Ver plantios" },
 ];
@@ -39,7 +39,7 @@ const glossario: Array<[string, string]> = [
 const duvidas: Array<[string, string]> = [
   [
     "A leitura do laudo pode errar?",
-    "Pode. Por isso, depois de ler o PDF o sistema mostra a tela \"Confira os valores lidos do laudo\": compare cada número com o papel e corrija o que estiver diferente. Se não gostar da leitura, use \"Descartar leitura\".",
+    "Pode, principalmente com foto tremida ou escura. Por isso, depois de ler o laudo o sistema mostra a tela \"Confira os valores lidos do laudo\": compare cada número com o papel e corrija o que estiver diferente. Se não gostar da leitura, use \"Descartar leitura\".",
   ],
   [
     "Quem decide o que fazer no solo?",
@@ -51,11 +51,11 @@ const duvidas: Array<[string, string]> = [
   ],
   [
     "Preciso de internet?",
-    "Sim, para salvar e consultar os dados. O sistema foi feito para gastar pouca internet; enviar o laudo em PDF é a parte que mais usa.",
+    "Sim, para salvar e consultar os dados. O sistema foi feito para gastar pouca internet; enviar o laudo é a parte que mais usa. Fotos são reduzidas antes de enviar.",
   ],
   [
     "Meus dados ficam com quem?",
-    "Cada pessoa só vê as próprias propriedades. O PDF do laudo é apagado do serviço de leitura logo depois que os números são lidos.",
+    "Cada pessoa só vê as próprias propriedades. O laudo não fica guardado no serviço de leitura: o PDF é apagado de lá logo depois que os números são lidos, e a foto nem chega a ser guardada.",
   ],
 ];
 

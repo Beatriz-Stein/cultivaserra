@@ -8,6 +8,7 @@ import { analiseSoloService } from "../services/analiseSoloService";
 import { talhaoOpcaoService, type OpcaoSelect } from "../services/talhaoOpcaoService";
 import { talhaoService } from "../services/talhaoService";
 import type { Talhao } from "../types/domain";
+import { tiposDeLaudo } from "../utils/laudo";
 import { comVirgula, mensagemDeErro } from "../utils/plantio";
 
 const optionalNumber = z.preprocess((value) => {
@@ -99,7 +100,7 @@ function Opcao({ marcada, titulo, texto, icone, onClick }: { marcada: boolean; t
   );
 }
 
-/** Depois de cadastrar: o próximo passo é a análise de solo, de preferência enviando o PDF para a leitura automática. */
+/** Depois de cadastrar: o próximo passo é a análise de solo, de preferência enviando o laudo (PDF ou foto) para a leitura automática. */
 function Sucesso({ talhao }: { talhao: Talhao }) {
   const navigate = useNavigate();
   const entrada = useRef<HTMLInputElement>(null);
@@ -116,7 +117,7 @@ function Sucesso({ talhao }: { talhao: Talhao }) {
       const lida = await analiseSoloService.importar(talhao.propriedadeId, talhao.id, arquivo);
       navigate(`/analises-solo/${lida.analiseId}/editar`, { state: { conferirLeitura: true, avisos: lida.avisos ?? [] } });
     } catch {
-      setErro("Não foi possível ler o laudo. Confira se é o PDF do laboratório ou digite os valores.");
+      setErro("Não foi possível ler o laudo. Envie o PDF ou uma foto nítida do laudo, ou digite os valores.");
       setLendo(false);
     }
   }
@@ -135,10 +136,12 @@ function Sucesso({ talhao }: { talhao: Talhao }) {
       )}
       <div className="mt-6 grid gap-2">
         <button type="button" className={classeBotaoPrimario} disabled={lendo} onClick={() => entrada.current?.click()}>
-          {lendo ? "Lendo o laudo, aguarde..." : "Enviar o laudo em PDF"}
+          {lendo ? "Lendo o laudo, aguarde..." : "Enviar o laudo (PDF ou foto)"}
         </button>
-        <input ref={entrada} type="file" accept="application/pdf,.pdf" className="hidden" onChange={enviarLaudo} />
-        <p className="text-xs text-mata/55">O sistema lê o laudo do laboratório sozinho e você só confere os números.</p>
+        <input ref={entrada} type="file" accept={tiposDeLaudo} className="hidden" onChange={enviarLaudo} />
+        <p className="text-xs text-mata/55">
+          Pode ser o PDF do laboratório ou uma foto do laudo de papel, bem iluminada e reta. O sistema lê sozinho e você só confere os números.
+        </p>
         <Link to={`/talhoes/${talhao.id}/analises-solo/nova`} className={`${classeBotaoSecundario} mt-2`}>
           Digitar os valores do laudo
         </Link>
@@ -308,7 +311,7 @@ export function TalhaoFormPage() {
 
         <div className="border-t border-black/10 bg-[#f3f2ee] px-5 py-4 text-sm text-mata/70 md:px-6">
           <strong className="text-mata">E o solo?</strong> Acidez, nutrientes e textura vêm da análise de solo. Depois de salvar, envie o laudo em
-          PDF e o sistema lê os números sozinho.
+          PDF ou uma foto do papel, e o sistema lê os números sozinho.
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-black/10 p-5 sm:flex-row sm:justify-end md:p-6">

@@ -8,6 +8,13 @@ spring:
   profiles:
     active: dev
 
+  # Laudo em PDF ou foto: o padrão do Spring (1 MB) recusava PDFs de laboratório maiores.
+  # As fotos já chegam reduzidas pelo navegador; 15 MB é margem para PDFs grandes.
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 15MB
+
 server:
   port: 8080
 

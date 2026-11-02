@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class OpenAiAnaliseSoloServiceTest {
 
     private final OpenAiAnaliseSoloService service = new OpenAiAnaliseSoloService(
-            new OpenAiProperties("chave-de-teste", "gpt-4.1-mini", "http://localhost:1"), new ObjectMapper());
+            new OpenAiProperties("chave-de-teste", "gpt-4.1-mini", "http://localhost:1", "gpt-4.1"), new ObjectMapper());
 
     @Test
     void deveExigirRespostaNoFormatoJsonSchemaEstrito() {
@@ -26,15 +26,29 @@ class OpenAiAnaliseSoloServiceTest {
     }
 
     @Test
-    void promptDeveFixarUnidadesECitarOTalhao() {
+    void deveEnviarFotoComoImagemEmAltaDefinicao() {
+        JsonNode requisicao = service.montarRequisicaoComImagem("data:image/jpeg;base64,/9j/", "Horta");
+
+        JsonNode imagem = requisicao.path("input").get(0).path("content").get(1);
+        assertThat(imagem.path("type").asText()).isEqualTo("input_image");
+        assertThat(imagem.path("image_url").asText()).startsWith("data:image/jpeg;base64,");
+        assertThat(imagem.path("detail").asText()).isEqualTo("high");
+        assertThat(requisicao.path("model").asText()).isEqualTo("gpt-4.1");
+        assertThat(requisicao.path("text").path("format").path("strict").asBoolean()).isTrue();
+    }
+
+    @Test
+    void promptDevePedirNumerosSemConversaoECitarOTalhao() {
         String prompt = AnaliseSoloPrompt.gerarPrompt("Talhão do \"Café\"\n");
 
         assertThat(prompt)
                 .contains("Talhão do  Café")
-                .contains("sodio: mg/dm³")
-                .contains("multiplique por 391")
-                .contains("divida por 10")
-                .contains("até 15% Arenosa");
+                .contains("NÃO CONVERTA UNIDADES")
+                .contains("mmolc/dm³")
+                .contains("linha_da_amostra")
+                .contains("até 15% Arenosa")
+                .contains("ilegível")
+                .doesNotContain("multiplique por 391");
     }
 
     @Test

@@ -26,6 +26,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,6 +38,17 @@ import org.springframework.web.multipart.MultipartFile;
 public class AnaliseSoloImportacaoService {
 
     private static final String MENSAGEM_ERRO_IMPORTACAO = "Não foi possível importar a análise de solo.";
+    private static final Pattern FAIXA_PROFUNDIDADE = Pattern.compile("(\\d+)\\D+?(\\d+)");
+    static final String MENSAGEM_TIPO_INVALIDO = "Envie o laudo em PDF ou uma foto (JPG ou PNG).";
+
+    /** Tipos aceitos: o PDF do laboratório ou a foto do laudo de papel tirada no celular. */
+    private static final Map<String, String> EXTENSAO_POR_TIPO = Map.of(
+            "application/pdf", ".pdf",
+            "application/x-pdf", ".pdf",
+            "image/jpeg", ".jpg",
+            "image/png", ".png",
+            "image/webp", ".webp"
+    );
 
     private final TalhaoRepository talhaoRepository;
     private final AnaliseSoloRepository analiseSoloRepository;
@@ -44,7 +58,7 @@ public class AnaliseSoloImportacaoService {
     private final ObjectMapper objectMapper;
 
     public AnaliseSoloImportacaoResponseDTO importar(Long propriedadeId, Long talhaoId, MultipartFile arquivo) {
-        validarArquivoPdf(arquivo);
+        String extensao = validarArquivo(arquivo);
 
         Usuario usuario = usuarioService.getUsuarioAutenticado();
         Propriedade propriedade = propriedadeService.obterEntidadeDoUsuario(propriedadeId);
@@ -55,25 +69,27 @@ public class AnaliseSoloImportacaoService {
             throw new RegraNegocioException("O talhão informado não pertence à propriedade informada.");
         }
 
-        String json = openAiAnaliseSoloService.extrairJsonDoPdf(arquivo, talhao.getNome());
+        String json = openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo, talhao.getNome());
         AnaliseSoloChatGptResponseDTO dadosExtraidos = converterJson(json);
         validarDataAnalise(dadosExtraidos.data());
 
         AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos);
-        List<String> avisos = new ArrayList<>(LeituraLaudoValidador.revisar(nova));
+        List<String> avisos = new ArrayList<>();
+        ConversorUnidadesLaudo.converter(nova, dadosExtraidos.tabelas() == null ? null : dadosExtraidos.tabelas().unidades(), avisos);
+        avisos.addAll(LeituraLaudoValidador.revisar(nova));
         if (dadosExtraidos.totalAmostras() != null && dadosExtraidos.totalAmostras() > 1) {
             String amostra = nova.getReferenciaCliente() == null ? "a primeira amostra" : "a amostra \"" + nova.getReferenciaCliente() + "\"";
             avisos.add(0, "O laudo tem " + dadosExtraidos.totalAmostras() + " amostras e usamos " + amostra
                     + ". Se não for a deste talhão, troque os números pelos da amostra certa.");
         }
         AnaliseSolo analise = analiseSoloRepository.saveAndFlush(nova);
-        CaminhoArquivo caminhoArquivo = montarCaminhoArquivo(usuario, propriedade, talhao, dadosExtraidos.data());
+        CaminhoArquivo caminhoArquivo = montarCaminhoArquivo(usuario, propriedade, talhao, dadosExtraidos.data(), extensao);
 
         try {
             Files.createDirectories(caminhoArquivo.diretorioFinal());
             Files.copy(arquivo.getInputStream(), caminhoArquivo.caminhoAbsoluto());
         } catch (IOException ex) {
-            throw new RegraNegocioException("Os dados foram extraídos, mas não foi possível salvar o PDF no disco: " + ex.getMessage());
+            throw new RegraNegocioException("Os dados foram extraídos, mas não foi possível salvar o laudo no disco: " + ex.getMessage());
         }
 
         analise.setArquivoPdfCaminho(caminhoArquivo.caminhoRelativo());
@@ -90,20 +106,19 @@ public class AnaliseSoloImportacaoService {
         );
     }
 
-    private void validarArquivoPdf(MultipartFile arquivo) {
+    /** Aceita o PDF do laboratório ou uma foto do laudo de papel. Devolve a extensão para salvar o arquivo. */
+    private String validarArquivo(MultipartFile arquivo) {
         if (arquivo == null || arquivo.isEmpty()) {
-            throw new RegraNegocioException("Arquivo PDF não informado ou vazio.");
+            throw new RegraNegocioException("Arquivo do laudo não informado ou vazio.");
         }
 
-        String nomeOriginal = arquivo.getOriginalFilename();
-        if (nomeOriginal == null || !nomeOriginal.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            throw new RegraNegocioException("A extensão do arquivo deve ser .pdf.");
+        String extensao = EXTENSAO_POR_TIPO.get(String.valueOf(arquivo.getContentType()).toLowerCase(Locale.ROOT));
+        String nomeOriginal = String.valueOf(arquivo.getOriginalFilename()).toLowerCase(Locale.ROOT);
+        boolean extensaoAceita = EXTENSAO_POR_TIPO.values().stream().anyMatch(nomeOriginal::endsWith) || nomeOriginal.endsWith(".jpeg");
+        if (extensao == null || !extensaoAceita) {
+            throw new RegraNegocioException(MENSAGEM_TIPO_INVALIDO);
         }
-
-        String contentType = arquivo.getContentType();
-        if (contentType == null || !(contentType.equalsIgnoreCase("application/pdf") || contentType.equalsIgnoreCase("application/x-pdf"))) {
-            throw new RegraNegocioException("O content-type do arquivo deve ser application/pdf.");
-        }
+        return extensao;
     }
 
     private AnaliseSoloChatGptResponseDTO converterJson(String json) {
@@ -148,7 +163,7 @@ public class AnaliseSoloImportacaoService {
                 .enxofre(quimica != null ? quimica.enxofre() : null)
                 .pRem(quimica != null ? quimica.pRem() : null)
                 .textura(dados.textura())
-                .profundidade(dados.profundidade())
+                .profundidade(normalizarProfundidade(dados.profundidade()))
                 .somaBases(indices != null ? indices.somaBases() : null)
                 .ctcEfetiva(indices != null ? indices.ctcEfetiva() : null)
                 .ctcTotal(indices != null ? indices.ctcPotencial() : null)
@@ -158,14 +173,14 @@ public class AnaliseSoloImportacaoService {
                 .build();
     }
 
-    private CaminhoArquivo montarCaminhoArquivo(Usuario usuario, Propriedade propriedade, Talhao talhao, LocalDate dataAnalise) {
+    private CaminhoArquivo montarCaminhoArquivo(Usuario usuario, Propriedade propriedade, Talhao talhao, LocalDate dataAnalise, String extensao) {
         String pastaUsuario = usuario.getId() + "_" + NomeArquivoUtils.normalizar(usuario.getNome());
         String nomeArquivoBase = propriedade.getId()
                 + "_" + NomeArquivoUtils.normalizar(propriedade.getNome())
                 + "_" + talhao.getId()
                 + "_" + NomeArquivoUtils.normalizar(talhao.getNome())
                 + "_" + dataAnalise;
-        String nomeArquivo = nomeArquivoBase + ".pdf";
+        String nomeArquivo = nomeArquivoBase + extensao;
 
         Path raizUpload = Path.of(System.getProperty("user.home"), "upload");
         Path diretorioFinal = raizUpload.resolve(String.valueOf(dataAnalise.getYear())).resolve(pastaUsuario).normalize();
@@ -175,33 +190,40 @@ public class AnaliseSoloImportacaoService {
             throw new RegraNegocioException("Caminho de arquivo inválido.");
         }
 
-        caminhoAbsoluto = resolverNomeDisponivel(caminhoAbsoluto);
+        caminhoAbsoluto = resolverNomeDisponivel(caminhoAbsoluto, extensao);
         nomeArquivo = caminhoAbsoluto.getFileName().toString();
         String caminhoRelativo = raizUpload.normalize().relativize(caminhoAbsoluto).toString().replace('\\', '/');
 
         return new CaminhoArquivo(diretorioFinal, caminhoAbsoluto, nomeArquivo, caminhoRelativo);
     }
 
-    private Path resolverNomeDisponivel(Path caminho) {
+    private Path resolverNomeDisponivel(Path caminho, String extensao) {
         if (!Files.exists(caminho)) {
             return caminho;
         }
 
         String nomeArquivo = caminho.getFileName().toString();
-        String base = nomeArquivo.substring(0, nomeArquivo.length() - 4);
+        String base = nomeArquivo.substring(0, nomeArquivo.length() - extensao.length());
         Path diretorio = caminho.getParent();
 
         for (int indice = 1; indice < 1000; indice++) {
-            Path candidato = diretorio.resolve(base + "_" + indice + ".pdf");
+            Path candidato = diretorio.resolve(base + "_" + indice + extensao);
             if (!Files.exists(candidato)) {
                 return candidato;
             }
         }
 
-        throw new RegraNegocioException("Não foi possível gerar um nome disponível para o PDF.");
+        throw new RegraNegocioException("Não foi possível gerar um nome disponível para o arquivo do laudo.");
     }
 
-    private String limitar(String valor, int tamanhoMaximo) {
+    /** "0 a 20 cm", "0 - 20" ou "0-20cm" viram "0-20", o formato usado no formulário. */
+    static String normalizarProfundidade(String profundidade) {
+        if (profundidade == null || profundidade.isBlank()) return null;
+        Matcher faixa = FAIXA_PROFUNDIDADE.matcher(profundidade);
+        return faixa.find() ? faixa.group(1) + "-" + faixa.group(2) : limitar(profundidade.trim(), 20);
+    }
+
+    private static String limitar(String valor, int tamanhoMaximo) {
         if (valor == null || valor.length() <= tamanhoMaximo) {
             return valor;
         }

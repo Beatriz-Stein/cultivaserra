@@ -1,5 +1,6 @@
 import { api } from "./api";
 import type { AnaliseSolo, AnaliseSoloImportacaoResponse, FertilidadeSoloResponse } from "../types/domain";
+import { prepararLaudo } from "../utils/laudo";
 
 export const analiseSoloService = {
   async listar(talhaoId: number) {
@@ -21,9 +22,10 @@ export const analiseSoloService = {
   async remover(id: number) {
     await api.delete(`/analises-solo/${id}`);
   },
+  /** Envia o laudo (PDF ou foto) para a leitura automática; fotos são reduzidas antes do envio. */
   async importar(propriedadeId: number, talhaoId: number, arquivo: File) {
     const formData = new FormData();
-    formData.append("arquivo", arquivo);
+    formData.append("arquivo", await prepararLaudo(arquivo));
 
     const { data } = await api.post<AnaliseSoloImportacaoResponse>(
       `/propriedades/${propriedadeId}/talhoes/${talhaoId}/analises/importar`,

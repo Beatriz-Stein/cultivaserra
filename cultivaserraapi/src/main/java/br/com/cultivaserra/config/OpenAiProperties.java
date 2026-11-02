@@ -6,5 +6,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record OpenAiProperties(
         String apiKey,
         String model,
-        String baseUrl
-) {}
+        String baseUrl,
+        // Foto do laudo é mais difícil de ler que PDF (papel torto, luz desigual): usa um modelo mais forte.
+        String modelImagem
+) {
+    public String modelImagem() {
+        return modelImagem == null || modelImagem.isBlank() ? model : modelImagem;
+    }
+}

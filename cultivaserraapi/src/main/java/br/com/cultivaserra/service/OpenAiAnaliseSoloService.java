@@ -4,8 +4,10 @@ import br.com.cultivaserra.config.OpenAiProperties;
 import br.com.cultivaserra.ia_prompt.AnaliseSoloPrompt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
+import java.util.Base64;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
@@ -15,7 +17,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Lê o PDF do laudo com a OpenAI e devolve os valores no formato de {@link AnaliseSoloPrompt#esquemaResposta()}. */
+/** Lê o laudo (PDF ou foto) com a OpenAI e devolve os valores no formato de {@link AnaliseSoloPrompt#esquemaResposta()}. */
 @Slf4j
 @Service
 public class OpenAiAnaliseSoloService {
@@ -40,11 +42,22 @@ public class OpenAiAnaliseSoloService {
                 .build();
     }
 
-    public String extrairJsonDoPdf(MultipartFile pdf, String nomeTalhao) {
+    public String extrairJsonDoLaudo(MultipartFile laudo, String nomeTalhao) {
+        String contentType = String.valueOf(laudo.getContentType());
+        if (contentType.startsWith("image/")) {
+            // Foto do laudo de papel: vai direto na mensagem, sem ficar guardada na OpenAI.
+            try {
+                String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(laudo.getBytes());
+                return enviarRequisicao(montarRequisicaoComImagem(dataUrl, nomeTalhao));
+            } catch (Exception e) {
+                throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
+            }
+        }
+
         String fileId = null;
         try {
-            fileId = enviarArquivo(pdf);
-            return enviarPrompt(fileId, nomeTalhao);
+            fileId = enviarArquivo(laudo);
+            return enviarRequisicao(montarRequisicao(fileId, nomeTalhao));
         } catch (Exception e) {
             throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
         } finally {
@@ -76,28 +89,42 @@ public class OpenAiAnaliseSoloService {
         return json.get("id").asText();
     }
 
-    String enviarPrompt(String fileId, String nomeTalhao) throws Exception {
+    private String enviarRequisicao(ObjectNode requisicao) throws Exception {
         String response = restClient.post()
                 .uri("/responses")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(objectMapper.writeValueAsString(montarRequisicao(fileId, nomeTalhao)))
+                .body(objectMapper.writeValueAsString(requisicao))
                 .retrieve()
                 .body(String.class);
 
         return extrairTextoDaResposta(response);
     }
 
-    /** Corpo da chamada à Responses API, com saída em JSON Schema estrito. */
+    /** Corpo da chamada à Responses API para um PDF já enviado, com saída em JSON Schema estrito. */
     ObjectNode montarRequisicao(String fileId, String nomeTalhao) {
+        ObjectNode requisicao = requisicaoBase(nomeTalhao, properties.model());
+        ((ArrayNode) requisicao.path("input").get(0).path("content"))
+                .addObject().put("type", "input_file").put("file_id", fileId);
+        return requisicao;
+    }
+
+    /** Mesma chamada para uma foto do laudo; "high" para a IA enxergar os números pequenos da tabela. */
+    ObjectNode montarRequisicaoComImagem(String dataUrl, String nomeTalhao) {
+        ObjectNode requisicao = requisicaoBase(nomeTalhao, properties.modelImagem());
+        ((ArrayNode) requisicao.path("input").get(0).path("content"))
+                .addObject().put("type", "input_image").put("image_url", dataUrl).put("detail", "high");
+        return requisicao;
+    }
+
+    private ObjectNode requisicaoBase(String nomeTalhao, String modelo) {
         ObjectNode requisicao = objectMapper.createObjectNode();
-        requisicao.put("model", properties.model());
+        requisicao.put("model", modelo);
         requisicao.put("temperature", 0);
 
         ObjectNode mensagem = requisicao.putArray("input").addObject();
         mensagem.put("role", "user");
         var conteudo = mensagem.putArray("content");
         conteudo.addObject().put("type", "input_text").put("text", AnaliseSoloPrompt.gerarPrompt(nomeTalhao));
-        conteudo.addObject().put("type", "input_file").put("file_id", fileId);
 
         ObjectNode formato = requisicao.putObject("text").putObject("format");
         formato.put("type", "json_schema");

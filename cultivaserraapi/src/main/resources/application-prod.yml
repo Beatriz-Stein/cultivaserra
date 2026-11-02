@@ -18,6 +18,7 @@ spring:
 openai:
   api-key: ${OPENAI_API_KEY}
   model: gpt-4.1-mini
+  model-imagem: gpt-4.1
   base-url: https://api.openai.com/v1
 
 logging:

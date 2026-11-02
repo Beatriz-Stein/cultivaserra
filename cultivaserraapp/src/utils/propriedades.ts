@@ -23,13 +23,11 @@ export function fotoDaPropriedade(foto?: string | null) {
   return undefined;
 }
 
-const LADO_MAXIMO = 1280;
-
 /**
  * Reduz a foto escolhida pelo produtor antes de enviar (fotos de celular passam de 5 MB).
- * Resultado: JPEG de até 1280 px no lado maior, em geral entre 150 e 300 KB.
+ * Padrão: JPEG de até 1280 px no lado maior, em geral entre 150 e 300 KB.
  */
-export function reduzirFoto(arquivo: File): Promise<string> {
+export function reduzirFoto(arquivo: File, ladoMaximo = 1280, qualidade = 0.8): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!arquivo.type.startsWith("image/")) {
       reject(new Error("Escolha um arquivo de imagem (foto)."));
@@ -38,13 +36,13 @@ export function reduzirFoto(arquivo: File): Promise<string> {
     const endereco = URL.createObjectURL(arquivo);
     const imagem = new Image();
     imagem.onload = () => {
-      const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height));
+      const escala = Math.min(1, ladoMaximo / Math.max(imagem.width, imagem.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(imagem.width * escala);
       canvas.height = Math.round(imagem.height * escala);
       canvas.getContext("2d")?.drawImage(imagem, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(endereco);
-      resolve(canvas.toDataURL("image/jpeg", 0.8));
+      resolve(canvas.toDataURL("image/jpeg", qualidade));
     };
     imagem.onerror = () => {
       URL.revokeObjectURL(endereco);

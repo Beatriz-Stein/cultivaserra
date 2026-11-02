@@ -8,6 +8,7 @@ public record AnaliseSoloChatGptTabelasDTO(
         @JsonProperty("analise_quimica")
         AnaliseSoloTabelaAnaliseQuimicaDTO analiseQuimica,
 
-        AnaliseSoloTabelaIndicesDTO indices
+        AnaliseSoloTabelaIndicesDTO indices,
+        AnaliseSoloUnidadesDTO unidades
 ) {
 }

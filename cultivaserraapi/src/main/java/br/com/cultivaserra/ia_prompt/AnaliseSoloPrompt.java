@@ -12,8 +12,8 @@ public final class AnaliseSoloPrompt {
     }
 
     /**
-     * Instruções para ler o laudo. As unidades são fixas porque o sistema calcula soma de bases,
-     * CTC e V% a partir desses números: um valor na unidade errada muda a recomendação de calcário.
+     * Instruções para ler o laudo. A IA só copia números e unidades; a conversão é feita por
+     * ConversorUnidadesLaudo, porque nos testes a IA errava o fator em parte das conversões que ela mesma fazia.
      */
     public static String gerarPrompt(String nomeTalhao) {
         String talhao = nomeTalhao == null ? "" : nomeTalhao.replaceAll("[\"\\r\\n]", " ").trim();
@@ -21,23 +21,34 @@ public final class AnaliseSoloPrompt {
 
         return """
         Você extrai dados de laudos de análise de solo de laboratórios brasileiros (principalmente o padrão Incaper, do Espírito Santo).
-        Leia o PDF enviado e preencha o JSON pedido. Não invente valores: o que não estiver no laudo fica null.
+        Leia o laudo enviado (PDF ou foto do papel) e preencha o JSON pedido. Não invente valores: o que não estiver no laudo fica null.
+        Se for foto e algum número estiver borrado, cortado ou ilegível, use null nesse campo em vez de adivinhar.
 
         NÚMEROS
         - Use ponto como separador decimal (5,6 vira 5.6). Não arredonde.
         - Se um valor aparecer como "<0,1" ou "ND" (não detectado), use 0.
 
-        UNIDADES OBRIGATÓRIAS (converta quando o laudo usar outra)
+        NÃO CONVERTA UNIDADES
+        - Copie cada número exatamente como está no laudo, sem fazer contas. O sistema converte depois.
+        - Em "unidades", copie a unidade escrita no cabeçalho de cada coluna, como aparece: por exemplo "mg/dm³",
+          "mmolc/dm³", "cmolc/dm³", "meq/100 cm³", "g/kg", "dag/kg" ou "%%". Se a unidade não aparecer, use null.
+
+        QUAL COLUNA É QUAL
         - ph: pH em água. Se houver pH em água e em CaCl2, use o pH em água.
-        - fosforo: fósforo disponível (Mehlich-1) em mg/dm³. Não confunda com o fósforo remanescente.
-        - p_rem: fósforo remanescente (P-rem) em mg/L.
-        - potassio: mg/dm³. Se estiver em cmolc/dm³, multiplique por 391. Se estiver em mmolc/dm³, multiplique por 39.1.
-        - sodio: mg/dm³. Se estiver em cmolc/dm³, multiplique por 230. Se estiver em mmolc/dm³, multiplique por 23.
-        - calcio, magnesio, aluminio, hidrogenio_aluminio: cmolc/dm³ (igual a meq/100 cm³). Se estiver em mmolc/dm³, divida por 10.
-        - materia_organica: dag/kg (igual a %%). Se estiver em g/kg, divida por 10. Se o laudo trouxer só carbono orgânico, multiplique por 1.724.
-        - enxofre: mg/dm³.
-        - soma_bases, ctc_efetiva, ctc_potencial: cmolc/dm³ (mesma conversão do cálcio). CTC potencial também aparece como "CTC a pH 7" ou "T".
-        - saturacao_bases (V) e saturacao_aluminio (m): em %%.
+        - fosforo: fósforo disponível (Mehlich-1). Não confunda com o fósforo remanescente.
+        - p_rem: fósforo remanescente (P-rem).
+        - potassio (K), sodio (Na), calcio (Ca), magnesio (Mg), aluminio (Al), hidrogenio_aluminio (H+Al).
+        - materia_organica: matéria orgânica (M.O.). Se o laudo trouxer só carbono orgânico (C.O.), coloque esse valor
+          e, em unidades.materia_organica, escreva "C.O. " seguido da unidade (por exemplo "C.O. g/kg").
+        - enxofre (S).
+        - soma_bases (SB), ctc_efetiva (t), ctc_potencial (T ou "CTC a pH 7").
+        - saturacao_bases (V%%) e saturacao_aluminio (m%%), em porcentagem.
+
+        LINHA DA AMOSTRA (faça isto antes dos números)
+        - Em linha_da_amostra, copie como texto a linha inteira da tabela da amostra escolhida, da identificação até a última coluna,
+          com os cabeçalhos: por exemplo "Horta de Baixo | pH 5,2 | P 18 | K 3,1 mmolc | ...".
+        - Depois preencha cada campo SOMENTE com os valores dessa linha. Nunca use número de outra linha, mesmo que esteja mais nítido.
+          Em foto inclinada, siga a linha pela identificação da amostra e pelas bordas da tabela.
 
         VÁRIAS AMOSTRAS
         - total_amostras: quantas amostras de solo o laudo tem.
@@ -77,6 +88,18 @@ public final class AnaliseSoloPrompt {
                 "saturacao_bases", "number",
                 "saturacao_aluminio", "number");
 
+        ObjectNode unidades = objeto(
+                "potassio", "string",
+                "sodio", "string",
+                "calcio", "string",
+                "magnesio", "string",
+                "aluminio", "string",
+                "hidrogenio_aluminio", "string",
+                "materia_organica", "string",
+                "soma_bases", "string",
+                "ctc_efetiva", "string",
+                "ctc_potencial", "string");
+
         ObjectNode tabelas = MAPPER.createObjectNode();
         tabelas.put("type", "object");
         tabelas.put("additionalProperties", false);
@@ -84,9 +107,11 @@ public final class AnaliseSoloPrompt {
         propriedadesTabelas.set("identificacao", identificacao);
         propriedadesTabelas.set("analise_quimica", quimica);
         propriedadesTabelas.set("indices", indices);
-        tabelas.putArray("required").add("identificacao").add("analise_quimica").add("indices");
+        propriedadesTabelas.set("unidades", unidades);
+        tabelas.putArray("required").add("identificacao").add("analise_quimica").add("indices").add("unidades");
 
         ObjectNode raiz = objeto(
+                "linha_da_amostra", "string",
                 "registro", "string",
                 "cliente", "string",
                 "propriedade", "string",

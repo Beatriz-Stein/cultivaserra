@@ -87,7 +87,7 @@ class AnaliseSoloImportacaoServiceTest {
         when(usuarioService.getUsuarioAutenticado()).thenReturn(usuario);
         when(propriedadeService.obterEntidadeDoUsuario(1L)).thenReturn(propriedade);
         when(talhaoRepository.findById(3L)).thenReturn(Optional.of(talhao));
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn(jsonValido());
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(jsonValido());
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(10L);
@@ -116,7 +116,7 @@ class AnaliseSoloImportacaoServiceTest {
                 .replace("\"valor\": 31.56,", "\"valor\": 31.56, \"total_amostras\": 3, \"textura\": \"Argilosa\", \"profundidade\": \"0-20\",")
                 .replace("\"ph\": 5.1", "\"ph\": 51")
                 .replace("\"materia_organica\": 1.9", "\"materia_organica\": 1.9, \"enxofre\": 7, \"p_rem\": 28");
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), eq("Talhão Café 01"))).thenReturn(json);
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), eq("Talhão Café 01"))).thenReturn(json);
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(11L);
@@ -138,13 +138,39 @@ class AnaliseSoloImportacaoServiceTest {
     }
 
     @Test
+    void deveAceitarFotoDoLaudoESalvarComExtensaoDeImagem() throws Exception {
+        prepararEntidades();
+        MockMultipartFile foto = new MockMultipartFile("arquivo", "laudo.jpg", "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(foto), anyString())).thenReturn(jsonValido());
+        when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
+            AnaliseSolo analise = invocation.getArgument(0);
+            analise.setId(12L);
+            return analise;
+        });
+        when(analiseSoloRepository.save(any(AnaliseSolo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.importar(1L, 3L, foto);
+
+        assertThat(response.arquivo()).endsWith(".jpg");
+        assertThat(Files.exists(tempDir.resolve("upload").resolve(response.arquivo()))).isTrue();
+    }
+
+    @Test
+    void devePadronizarAProfundidadeLidaDoLaudo() {
+        assertThat(AnaliseSoloImportacaoService.normalizarProfundidade("0 a 20 cm")).isEqualTo("0-20");
+        assertThat(AnaliseSoloImportacaoService.normalizarProfundidade("20 - 40")).isEqualTo("20-40");
+        assertThat(AnaliseSoloImportacaoService.normalizarProfundidade("0-20")).isEqualTo("0-20");
+        assertThat(AnaliseSoloImportacaoService.normalizarProfundidade(null)).isNull();
+    }
+
+    @Test
     void deveRecusarArquivoVazio() {
         MockMultipartFile arquivo = new MockMultipartFile("arquivo", "analise.pdf", "application/pdf", new byte[0]);
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("vazio");
-        verify(openAiAnaliseSoloService, never()).extrairJsonDoPdf(any(), any());
+        verify(openAiAnaliseSoloService, never()).extrairJsonDoLaudo(any(), any());
     }
 
     @Test
@@ -153,7 +179,7 @@ class AnaliseSoloImportacaoServiceTest {
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
-                .hasMessageContaining(".pdf");
+                .hasMessage(AnaliseSoloImportacaoService.MENSAGEM_TIPO_INVALIDO);
     }
 
     @Test
@@ -162,14 +188,14 @@ class AnaliseSoloImportacaoServiceTest {
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
-                .hasMessageContaining("content-type");
+                .hasMessage(AnaliseSoloImportacaoService.MENSAGEM_TIPO_INVALIDO);
     }
 
     @Test
     void deveRecusarJsonSemDataENaoSalvarArquivo() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn(jsonSemData());
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(jsonSemData());
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
@@ -182,7 +208,7 @@ class AnaliseSoloImportacaoServiceTest {
     void deveRecusarJsonInvalido() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoPdf(eq(arquivo), anyString())).thenReturn("{json invalido");
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn("{json invalido");
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)

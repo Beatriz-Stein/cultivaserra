@@ -4,6 +4,7 @@ import { analiseSoloService } from "../services/analiseSoloService";
 import { propriedadeService } from "../services/propriedadeService";
 import { talhaoService } from "../services/talhaoService";
 import type { PropriedadeComTalhoes, TalhaoResumo } from "../types/domain";
+import { tiposDeLaudo } from "../utils/laudo";
 import { fotoDaPropriedade } from "../utils/propriedades";
 
 type TalhaoParaExclusao = {
@@ -112,7 +113,7 @@ export function PropriedadesPage() {
       navigate(`/analises-solo/${lida.analiseId}/editar`, { state: { conferirLeitura: true, avisos: lida.avisos ?? [] } });
     } catch {
       setMensagensErro({
-        [propriedadeId]: `Não foi possível ler o laudo do ${talhao.nome}. Confira se o arquivo é o PDF do laboratório.`,
+        [propriedadeId]: `Não foi possível ler o laudo do ${talhao.nome}. Envie o PDF do laboratório ou uma foto nítida do laudo.`,
       });
     } finally {
       setLoadingImportacaoPorTalhao((loading) => ({ ...loading, [talhao.id]: false }));
@@ -309,7 +310,7 @@ function TalhaoItem({
       </div>
 
       <div className="flex items-center gap-2">
-        <input ref={inputArquivoRef} type="file" className="hidden" accept="application/pdf,.pdf" onChange={selecionarArquivo} />
+        <input ref={inputArquivoRef} type="file" className="hidden" accept={tiposDeLaudo} onChange={selecionarArquivo} />
         <Link
           className="flex-1 whitespace-nowrap rounded-full border border-mata/15 px-3 py-2 text-center text-sm font-semibold text-mata transition hover:border-mata/40 hover:bg-mata/5 md:flex-none"
           to={`/talhoes/${talhao.id}/fertilidade`}
@@ -352,7 +353,7 @@ function TalhaoItem({
                   inputArquivoRef.current?.click();
                 }}
               >
-                {importando ? "Lendo laudo..." : "Enviar laudo de solo (PDF)"}
+                {importando ? "Lendo laudo..." : "Enviar laudo de solo (PDF ou foto)"}
               </button>
               <Link className={itemMenu} to={`/talhoes/${talhao.id}/analises-solo`}>
                 Análises de solo

@@ -132,7 +132,7 @@ export function AnaliseSoloFormPage() {
       navigate(voltarPara);
       return;
     }
-    if (!window.confirm("Descartar esta leitura do laudo? Os valores lidos serão apagados e você pode enviar o PDF de novo.")) return;
+    if (!window.confirm("Descartar esta leitura do laudo? Os valores lidos serão apagados e você pode enviar o laudo de novo.")) return;
     try {
       await analiseSoloService.remover(Number(analiseSoloId));
       navigate(voltarPara, { replace: true });
@@ -157,14 +157,14 @@ export function AnaliseSoloFormPage() {
       </h1>
       <p className="mb-5 mt-1 text-sm text-mata/60">
         {leitura?.conferirLeitura
-          ? "O sistema leu o PDF sozinho. Compare cada número com o laudo e corrija o que estiver diferente antes de ver o resultado."
+          ? "O sistema leu o laudo sozinho. Compare cada número com o laudo e corrija o que estiver diferente antes de ver o resultado."
           : "Copie os valores do laudo do laboratório. Preencha o que tiver; os campos vazios são ignorados."}
       </p>
 
       <div className="mb-4 grid gap-2">
         {!analiseSoloId && (
           <Aviso tipo="info">
-            Tem o laudo em PDF? Em <Link to="/propriedades" className="font-semibold underline">Propriedades</Link>, use o botão{" "}
+            Tem o laudo em PDF ou uma foto dele? Em <Link to="/propriedades" className="font-semibold underline">Propriedades</Link>, use o botão{" "}
             <strong>⋯ → Enviar laudo de solo</strong> no talhão e o sistema preenche tudo sozinho.
           </Aviso>
         )}
