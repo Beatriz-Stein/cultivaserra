@@ -154,14 +154,16 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
     classificacao: string;
     nivel: Nivel;
     serve: string;
+    /** Faixa boa, com os mesmos limites da classificação do backend (FertilidadeSoloService). */
+    referencia: string;
   }> = [
-    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido. O ideal para a maioria das plantas é entre 5,5 e 6,5." },
-    { nome: "Matéria orgânica", sigla: "MO", valor: analise?.materiaOrganica, unidade: "dag/kg", classificacao: fertilidade.classificacaoMateriaOrganica, nivel: nivelMo, serve: "Restos de plantas e esterco. Deixa o solo fofo e guarda água." },
-    { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos." },
-    { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos." },
-    { nome: "Cálcio", sigla: "Ca", valor: analise?.calcio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoCalcio, nivel: nivelDe("nutriente", fertilidade.classificacaoCalcio), serve: "Fortalece as raízes e a estrutura da planta." },
-    { nome: "Magnésio", sigla: "Mg", valor: analise?.magnesio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoMagnesio, nivel: nivelDe("nutriente", fertilidade.classificacaoMagnesio), serve: "Deixa as folhas verdes e ajuda a planta a se alimentar da luz." },
-    { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor." },
+    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido.", referencia: "de 5,5 a 6,5" },
+    { nome: "Matéria orgânica", sigla: "MO", valor: analise?.materiaOrganica, unidade: "dag/kg", classificacao: fertilidade.classificacaoMateriaOrganica, nivel: nivelMo, serve: "Restos de plantas e esterco. Deixa o solo fofo e guarda água.", referencia: "acima de 3 dag/kg" },
+    { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos.", referencia: `acima de ${(analise?.pRem ?? 0) >= 20 ? 15 : 10} mg/dm³` },
+    { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos.", referencia: "acima de 150 mg/dm³" },
+    { nome: "Cálcio", sigla: "Ca", valor: analise?.calcio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoCalcio, nivel: nivelDe("nutriente", fertilidade.classificacaoCalcio), serve: "Fortalece as raízes e a estrutura da planta.", referencia: "acima de 4 cmolc/dm³" },
+    { nome: "Magnésio", sigla: "Mg", valor: analise?.magnesio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoMagnesio, nivel: nivelDe("nutriente", fertilidade.classificacaoMagnesio), serve: "Deixa as folhas verdes e ajuda a planta a se alimentar da luz.", referencia: "acima de 1,5 cmolc/dm³" },
+    { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor.", referencia: "até 0,5 cmolc/dm³" },
   ];
 
   const tecnicos = [
@@ -182,7 +184,8 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
           </span>
           <h2 className="mt-3 text-xl font-semibold text-mata md:text-2xl">{frase}</h2>
           <p className="mt-2 text-sm text-mata/65">
-            Nota de fertilidade calculada a partir da análise de {formatarData(fertilidade.dataAnalise)}. Quanto mais perto de 100, melhor.
+            Nota de fertilidade calculada a partir da análise de {formatarData(fertilidade.dataAnalise)}
+            {analise?.profundidade ? `, amostra de ${analise.profundidade} cm de profundidade` : ""}. Quanto mais perto de 100, melhor.
           </p>
         </div>
       </section>
@@ -255,7 +258,10 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
               <div className="mt-3">
                 <Semaforo nivel={item.nivel} />
               </div>
-              <p className="mt-3 text-sm leading-6 text-mata/70">{item.serve}</p>
+              <p className="mt-2 text-xs font-semibold text-mata/70">
+                Bom: <span className="font-normal">{item.referencia}</span>
+              </p>
+              <p className="mt-1 text-sm leading-6 text-mata/70">{item.serve}</p>
             </article>
           ))}
         </div>

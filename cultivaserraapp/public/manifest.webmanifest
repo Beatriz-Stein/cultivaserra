@@ -1,0 +1,14 @@
+{
+  "name": "CultivaSerra",
+  "short_name": "CultivaSerra",
+  "description": "Monitoramento de plantio e análise de solo para pequenos produtores da serra capixaba.",
+  "lang": "pt-BR",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f3f2ee",
+  "theme_color": "#294b29",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

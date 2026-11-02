@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { Aviso, Campo, classeCampo } from "../components/Formulario";
 import { CarrosselAcesso } from "../components/CarrosselAcesso";
-import logo from "../images/logo_01.png";
+import logo from "../images/logo-icone.png";
 import { authService } from "../services/authService";
 import { mensagemDeErro } from "../utils/plantio";
 

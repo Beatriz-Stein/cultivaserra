@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Aviso, Campo, classeCampo } from "../components/Formulario";
 import { useAuth } from "../hooks/useAuth";
 import { CarrosselAcesso } from "../components/CarrosselAcesso";
-import logo from "../images/logo_01.png";
+import logo from "../images/logo-icone.png";
 import { mensagemDeErro } from "../utils/plantio";
 
 const schema = z.object({

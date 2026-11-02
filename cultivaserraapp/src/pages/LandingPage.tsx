@@ -4,7 +4,7 @@ import fotoCafe from "../images/inicio-cafe.jpg";
 import fotoCanteiros from "../images/inicio-canteiros.jpg";
 import fotoProdutor from "../images/inicio-produtor.jpg";
 import fotoSerra from "../images/inicio-serra.jpg";
-import logo from "../images/logo_01.png";
+import logo from "../images/logo-icone.png";
 
 type IconName = "propriedade" | "laudo" | "plantio" | "solo" | "aviso" | "sugestao";
 

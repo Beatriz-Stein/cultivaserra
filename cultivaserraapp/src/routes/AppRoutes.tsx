@@ -17,6 +17,7 @@ import { PlantiosPage } from "../pages/PlantiosPage";
 import { PlantioFormPage } from "../pages/PlantioFormPage";
 import { PlantioDetalhePage } from "../pages/PlantioDetalhePage";
 import { RecomendacoesPage } from "../pages/RecomendacoesPage";
+import { AjudaPage } from "../pages/AjudaPage";
 
 export function AppRoutes() {
   return (
@@ -42,6 +43,7 @@ export function AppRoutes() {
             <Route path="/analises-solo/:analiseSoloId/editar" element={<AnaliseSoloFormPage />} />
             <Route path="/analises-solo/:analiseSoloId/fertilidade" element={<FertilidadeSoloPage />} />
             <Route path="/culturas" element={<CulturasPage />} />
+            <Route path="/ajuda" element={<AjudaPage />} />
             <Route path="/plantios" element={<PlantiosPage />} />
             <Route path="/plantios/novo" element={<PlantioFormPage />} />
             <Route path="/plantios/:plantioId" element={<PlantioDetalhePage />} />

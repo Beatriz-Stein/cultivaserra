@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import logo from "../images/logo_01.png";
+import logo from "../images/logo-icone.png";
 
 type IconName = "dashboard" | "property" | "crop" | "planting" | "recommendation" | "logout" | "chevron";
 
@@ -78,6 +78,10 @@ function MenuConta() {
             </div>
           </div>
           <div className="border-t border-black/10 pt-1">
+            <NavLink to="/ajuda" className="flex w-full items-center gap-2 px-4 py-2 text-sm text-mata/75 hover:bg-black/5">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] font-bold">?</span>
+              Ajuda e glossário
+            </NavLink>
             <button
               type="button"
               onClick={() => {
