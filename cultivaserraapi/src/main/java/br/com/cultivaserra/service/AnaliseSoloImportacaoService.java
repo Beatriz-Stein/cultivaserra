@@ -1,11 +1,7 @@
 package br.com.cultivaserra.service;
 
-import br.com.cultivaserra.dto.AnaliseSoloChatGptResponseDTO;
 import br.com.cultivaserra.dto.AnaliseSoloImportacaoResponseDTO;
-import br.com.cultivaserra.dto.AnaliseSoloTabelaAnaliseQuimicaDTO;
-import br.com.cultivaserra.dto.AnaliseSoloTabelaIdentificacaoDTO;
-import br.com.cultivaserra.dto.AnaliseSoloTabelaIndicesDTO;
-import br.com.cultivaserra.dto.AnaliseSoloChatGptTabelasDTO;
+import br.com.cultivaserra.dto.LaudoLidoDTO;
 import br.com.cultivaserra.entity.AnaliseSolo;
 import br.com.cultivaserra.entity.Propriedade;
 import br.com.cultivaserra.entity.Talhao;
@@ -14,6 +10,7 @@ import br.com.cultivaserra.exception.RecursoNaoEncontradoException;
 import br.com.cultivaserra.exception.RegraNegocioException;
 import br.com.cultivaserra.repository.AnaliseSoloRepository;
 import br.com.cultivaserra.repository.TalhaoRepository;
+import br.com.cultivaserra.service.MapeadorMedidasLaudo.Campo;
 import br.com.cultivaserra.util.NomeArquivoUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,9 +27,11 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AnaliseSoloImportacaoService {
@@ -70,16 +69,23 @@ public class AnaliseSoloImportacaoService {
         }
 
         String json = openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo, talhao.getNome());
-        AnaliseSoloChatGptResponseDTO dadosExtraidos = converterJson(json);
+        // Só aparece com o nível DEBUG ligado (tem nome do produtor): serve para investigar uma leitura errada.
+        log.debug("Transcrição bruta do laudo: {}", json);
+        LaudoLidoDTO dadosExtraidos = converterJson(json);
         validarDataAnalise(dadosExtraidos.data());
 
-        AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos);
-        List<String> avisos = new ArrayList<>();
-        ConversorUnidadesLaudo.converter(nova, dadosExtraidos.tabelas() == null ? null : dadosExtraidos.tabelas().unidades(), avisos);
+        // A IA só copiou as linhas do laudo. O sistema decide o campo de cada uma pelo nome, converte as unidades
+        // e confere a leitura com os índices que o próprio laboratório calculou.
+        MapeadorMedidasLaudo.Resultado leitura = MapeadorMedidasLaudo.mapear(dadosExtraidos.medidas());
+        List<String> avisos = new ArrayList<>(leitura.avisos());
+        CoerenciaLaudo.conferir(leitura.valores(), avisos);
+
+        AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos, leitura.valores());
         avisos.addAll(LeituraLaudoValidador.revisar(nova));
-        if (dadosExtraidos.totalAmostras() != null && dadosExtraidos.totalAmostras() > 1) {
+        int totalAmostras = dadosExtraidos.amostrasNoLaudo() == null ? 0 : dadosExtraidos.amostrasNoLaudo().size();
+        if (totalAmostras > 1) {
             String amostra = nova.getReferenciaCliente() == null ? "a primeira amostra" : "a amostra \"" + nova.getReferenciaCliente() + "\"";
-            avisos.add(0, "O laudo tem " + dadosExtraidos.totalAmostras() + " amostras e usamos " + amostra
+            avisos.add(0, "O laudo tem " + totalAmostras + " amostras e usamos " + amostra
                     + ". Se não for a deste talhão, troque os números pelos da amostra certa.");
         }
         AnaliseSolo analise = analiseSoloRepository.saveAndFlush(nova);
@@ -121,9 +127,9 @@ public class AnaliseSoloImportacaoService {
         return extensao;
     }
 
-    private AnaliseSoloChatGptResponseDTO converterJson(String json) {
+    private LaudoLidoDTO converterJson(String json) {
         try {
-            return objectMapper.readValue(json, AnaliseSoloChatGptResponseDTO.class);
+            return objectMapper.readValue(json, LaudoLidoDTO.class);
         } catch (JsonProcessingException ex) {
             throw new RegraNegocioException("A leitura do laudo voltou em um formato inesperado. Tente de novo.");
         }
@@ -135,12 +141,7 @@ public class AnaliseSoloImportacaoService {
         }
     }
 
-    private AnaliseSolo criarAnalise(Talhao talhao, AnaliseSoloChatGptResponseDTO dados) {
-        AnaliseSoloChatGptTabelasDTO tabelas = dados.tabelas();
-        AnaliseSoloTabelaIdentificacaoDTO identificacao = tabelas != null ? tabelas.identificacao() : null;
-        AnaliseSoloTabelaAnaliseQuimicaDTO quimica = tabelas != null ? tabelas.analiseQuimica() : null;
-        AnaliseSoloTabelaIndicesDTO indices = tabelas != null ? tabelas.indices() : null;
-
+    private AnaliseSolo criarAnalise(Talhao talhao, LaudoLidoDTO dados, Map<Campo, BigDecimal> v) {
         return AnaliseSolo.builder()
                 .talhao(talhao)
                 .dataAnalise(dados.data())
@@ -149,28 +150,36 @@ public class AnaliseSoloImportacaoService {
                 .propriedade(dados.propriedade())
                 .municipio(dados.municipio())
                 .valor(dados.valor())
-                .referenciaLaboratorio(identificacao != null ? identificacao.referenciaLaboratorio() : null)
-                .referenciaCliente(identificacao != null ? identificacao.referenciaCliente() : null)
-                .ph(quimica != null ? quimica.ph() : null)
-                .fosforo(quimica != null ? quimica.fosforo() : null)
-                .potassio(quimica != null ? quimica.potassio() : null)
-                .sodio(quimica != null ? quimica.sodio() : null)
-                .calcio(quimica != null ? quimica.calcio() : null)
-                .magnesio(quimica != null ? quimica.magnesio() : null)
-                .aluminio(quimica != null ? quimica.aluminio() : null)
-                .hAl(quimica != null ? quimica.hidrogenioAluminio() : null)
-                .materiaOrganica(quimica != null ? quimica.materiaOrganica() : null)
-                .enxofre(quimica != null ? quimica.enxofre() : null)
-                .pRem(quimica != null ? quimica.pRem() : null)
-                .textura(dados.textura())
+                .referenciaCliente(dados.amostraUsada())
+                .ph(v.get(Campo.PH))
+                .fosforo(v.get(Campo.FOSFORO))
+                .potassio(v.get(Campo.POTASSIO))
+                .sodio(v.get(Campo.SODIO))
+                .calcio(v.get(Campo.CALCIO))
+                .magnesio(v.get(Campo.MAGNESIO))
+                .aluminio(v.get(Campo.ALUMINIO))
+                .hAl(v.get(Campo.H_AL))
+                .materiaOrganica(v.get(Campo.MATERIA_ORGANICA))
+                .enxofre(v.get(Campo.ENXOFRE))
+                .pRem(v.get(Campo.P_REM))
+                .textura(textura(dados.textura(), v.get(Campo.ARGILA)))
                 .profundidade(normalizarProfundidade(dados.profundidade()))
-                .somaBases(indices != null ? indices.somaBases() : null)
-                .ctcEfetiva(indices != null ? indices.ctcEfetiva() : null)
-                .ctcTotal(indices != null ? indices.ctcPotencial() : null)
-                .saturacaoBases(indices != null ? indices.saturacaoBases() : null)
-                .saturacaoAluminio(indices != null ? indices.saturacaoAluminio() : null)
+                .somaBases(v.get(Campo.SOMA_BASES))
+                .ctcEfetiva(v.get(Campo.CTC_EFETIVA))
+                .ctcTotal(v.get(Campo.CTC_POTENCIAL))
+                .saturacaoBases(v.get(Campo.SAT_BASES))
+                .saturacaoAluminio(v.get(Campo.SAT_ALUMINIO))
                 .dataImportacao(LocalDateTime.now())
                 .build();
+    }
+
+    /** Classe textural escrita no laudo; se não houver, deduzida da % de argila (até 15% arenosa, até 35% média, até 60% argilosa). */
+    static String textura(String escrita, BigDecimal argila) {
+        if (escrita != null && !escrita.isBlank()) return limitar(escrita.trim(), 50);
+        if (argila == null) return null;
+        if (argila.compareTo(new BigDecimal("15")) <= 0) return "Arenosa";
+        if (argila.compareTo(new BigDecimal("35")) <= 0) return "Média";
+        return argila.compareTo(new BigDecimal("60")) <= 0 ? "Argilosa" : "Muito argilosa";
     }
 
     private CaminhoArquivo montarCaminhoArquivo(Usuario usuario, Propriedade propriedade, Talhao talhao, LocalDate dataAnalise, String extensao) {

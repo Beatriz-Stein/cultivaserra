@@ -12,117 +12,77 @@ public final class AnaliseSoloPrompt {
     }
 
     /**
-     * Instruções para ler o laudo. A IA só copia números e unidades; a conversão é feita por
-     * ConversorUnidadesLaudo, porque nos testes a IA errava o fator em parte das conversões que ela mesma fazia.
+     * Instruções para transcrever o laudo. A IA só copia (nome da linha, unidade e número); quem decide a que campo
+     * cada linha pertence e quem converte unidades é o sistema (MapeadorMedidasLaudo). Antes, a IA preenchia campos
+     * fixos (fósforo, potássio...) e escorregava para a linha vizinha de forma diferente a cada leitura.
      */
     public static String gerarPrompt(String nomeTalhao) {
         String talhao = nomeTalhao == null ? "" : nomeTalhao.replaceAll("[\"\\r\\n]", " ").trim();
         if (talhao.length() > 80) talhao = talhao.substring(0, 80);
 
         return """
-        Você extrai dados de laudos de análise de solo de laboratórios brasileiros (principalmente o padrão Incaper, do Espírito Santo).
-        Leia o laudo enviado (PDF ou foto do papel) e preencha o JSON pedido. Não invente valores: o que não estiver no laudo fica null.
-        Se for foto e algum número estiver borrado, cortado ou ilegível, use null nesse campo em vez de adivinhar.
+        Você transcreve laudos de análise de solo (PDF ou foto do papel) de laboratórios brasileiros.
+        Você NÃO interpreta e NÃO converte nada: só copia o que está escrito, linha por linha.
+        Se um número não estiver legível (borrado, cortado, escuro), não chute: não inclua essa medida.
 
-        NÚMEROS
-        - Use ponto como separador decimal (5,6 vira 5.6). Não arredonde.
-        - Se um valor aparecer como "<0,1" ou "ND" (não detectado), use 0.
+        COMO TRANSCREVER A TABELA
+        - Em "medidas", devolva UMA entrada para cada determinação que tenha número, na mesma ordem do laudo, de cima para baixo.
+        - rotulo: o nome da determinação copiado por inteiro, como está escrito, com a sigla e o extrator.
+          Exemplos: "P - Fósforo - Extrator Mehlich-1", "K - Potássio - Extrator Mehlich-1", "Ca - Cálcio - Extrator KCL - mol/L",
+          "H + Al - SMP", "MO - Matéria Orgânica (Colorimetria)", "%Ca CTC % de Ca C.T.C.".
+        - unidade: a unidade da coluna de unidades do laudo (ex.: "mg/dm³", "cmolc/dm³", "mmolc/dm³", "dag/Kg", "g/kg", "%").
+          Não confunda com a concentração do extrator que aparece dentro do nome (como "mol/L"). Sem unidade: null.
+        - valor: o número DA MESMA LINHA do rótulo, sem converter, com ponto decimal (5,58 vira 5.58).
 
-        NÃO CONVERTA UNIDADES
-        - Copie cada número exatamente como está no laudo, sem fazer contas. O sistema converte depois.
-        - Em "unidades", copie a unidade escrita no cabeçalho de cada coluna, como aparece: por exemplo "mg/dm³",
-          "mmolc/dm³", "cmolc/dm³", "meq/100 cm³", "g/kg", "dag/kg" ou "%%". Se a unidade não aparecer, use null.
-
-        QUAL COLUNA É QUAL
-        - ph: pH em água. Se houver pH em água e em CaCl2, use o pH em água.
-        - fosforo: fósforo disponível (Mehlich-1). Não confunda com o fósforo remanescente.
-        - p_rem: fósforo remanescente (P-rem).
-        - potassio (K), sodio (Na), calcio (Ca), magnesio (Mg), aluminio (Al), hidrogenio_aluminio (H+Al).
-        - materia_organica: matéria orgânica (M.O.). Se o laudo trouxer só carbono orgânico (C.O.), coloque esse valor
-          e, em unidades.materia_organica, escreva "C.O. " seguido da unidade (por exemplo "C.O. g/kg").
-        - enxofre (S).
-        - soma_bases (SB), ctc_efetiva (t), ctc_potencial (T ou "CTC a pH 7").
-        - saturacao_bases (V%%) e saturacao_aluminio (m%%), em porcentagem.
-
-        LINHA DA AMOSTRA (faça isto antes dos números)
-        - Em linha_da_amostra, copie como texto a linha inteira da tabela da amostra escolhida, da identificação até a última coluna,
-          com os cabeçalhos: por exemplo "Horta de Baixo | pH 5,2 | P 18 | K 3,1 mmolc | ...".
-        - Depois preencha cada campo SOMENTE com os valores dessa linha. Nunca use número de outra linha, mesmo que esteja mais nítido.
-          Em foto inclinada, siga a linha pela identificação da amostra e pelas bordas da tabela.
+        COMO NÃO ERRAR DE LINHA
+        - Laudo com as determinações em LINHAS e as amostras em COLUNAS: siga a linha do rótulo, da esquerda para a direita,
+          até a coluna da amostra. Nunca use o número da linha de cima ou de baixo.
+        - Laudo com as determinações em COLUNAS e as amostras em LINHAS: o rótulo é o cabeçalho da coluna e o número é o da linha da amostra.
+        - Tome cuidado com linhas parecidas, que são determinações diferentes: P e P-rem; H e H + Al; pH em água e pH em CaCl2;
+          K, Ca e Mg; "% da CTC" de cada nutriente; Ca/Mg, Ca/K e Mg/K.
+        - Inclua TODAS as determinações numéricas da amostra: pH (em água e em CaCl2), P, K, Na, Ca, Mg, Al, H, H + Al,
+          SB, t, T, V, m, as porcentagens da CTC, as relações Ca/Mg, Ca/K e Mg/K, matéria orgânica, P-rem, S, micronutrientes
+          e areia, silte e argila. Os índices que o laboratório calculou (SB, CTC, V, m, relações, % da CTC) são importantes:
+          o sistema os usa para conferir a sua leitura.
+        - Valores como "<0,1" ou "ND" (não detectado) valem 0.
 
         VÁRIAS AMOSTRAS
-        - total_amostras: quantas amostras de solo o laudo tem.
-        - Se houver mais de uma, use a amostra cuja identificação mais se pareça com o talhão "%s".
-          Se nenhuma parecer, use a primeira. Em referencia_cliente, coloque a identificação da amostra que você usou.
+        - Transcreva APENAS UMA amostra: aquela cuja identificação mais se parece com o talhão "{TALHAO}"; se nenhuma parecer, a primeira.
+        - amostra_usada: a identificação dessa amostra, como está no laudo (ex.: "Amostra 01 - Gengibre Plantio").
+        - amostras_no_laudo: a identificação de todas as amostras do laudo, na ordem. Com uma só, uma lista com um item.
 
         OUTROS CAMPOS
-        - data: data de coleta da amostra; se não houver, a data de entrada ou de emissão do laudo. Formato AAAA-MM-DD.
-        - textura: "Arenosa", "Média", "Argilosa" ou "Muito argilosa". Se o laudo trouxer só a %% de argila:
-          até 15%% Arenosa, de 15%% a 35%% Média, de 35%% a 60%% Argilosa, acima de 60%% Muito argilosa.
-        - profundidade: profundidade da coleta em cm, no formato "0-20".
-        - valor: preço da análise em reais, se aparecer.
-        """.formatted(talhao);
+        - data: a data de coleta da amostra; se não houver, a data de entrada no laboratório; se não houver, a de emissão. Formato AAAA-MM-DD.
+        - profundidade: a profundidade da coleta em cm, como "0-20", se o laudo informar.
+        - textura: a classe textural escrita no laudo (Arenosa, Média, Argilosa ou Muito argilosa), se houver. Não calcule.
+        - registro, cliente, propriedade, municipio e valor (preço da análise, em reais): como estão no laudo; null se não houver.
+        """.replace("{TALHAO}", talhao);
     }
 
     /** JSON Schema estrito da resposta: a OpenAI só devolve exatamente estes campos. */
     public static ObjectNode esquemaResposta() {
-        ObjectNode identificacao = objeto(
-                "referencia_laboratorio", "string",
-                "referencia_cliente", "string");
-        ObjectNode quimica = objeto(
-                "ph", "number",
-                "fosforo", "number",
-                "p_rem", "number",
-                "potassio", "number",
-                "sodio", "number",
-                "calcio", "number",
-                "magnesio", "number",
-                "aluminio", "number",
-                "hidrogenio_aluminio", "number",
-                "materia_organica", "number",
-                "enxofre", "number");
-        ObjectNode indices = objeto(
-                "soma_bases", "number",
-                "ctc_efetiva", "number",
-                "ctc_potencial", "number",
-                "saturacao_bases", "number",
-                "saturacao_aluminio", "number");
-
-        ObjectNode unidades = objeto(
-                "potassio", "string",
-                "sodio", "string",
-                "calcio", "string",
-                "magnesio", "string",
-                "aluminio", "string",
-                "hidrogenio_aluminio", "string",
-                "materia_organica", "string",
-                "soma_bases", "string",
-                "ctc_efetiva", "string",
-                "ctc_potencial", "string");
-
-        ObjectNode tabelas = MAPPER.createObjectNode();
-        tabelas.put("type", "object");
-        tabelas.put("additionalProperties", false);
-        ObjectNode propriedadesTabelas = tabelas.putObject("properties");
-        propriedadesTabelas.set("identificacao", identificacao);
-        propriedadesTabelas.set("analise_quimica", quimica);
-        propriedadesTabelas.set("indices", indices);
-        propriedadesTabelas.set("unidades", unidades);
-        tabelas.putArray("required").add("identificacao").add("analise_quimica").add("indices").add("unidades");
+        ObjectNode medida = objeto(
+                "rotulo", "string",
+                "unidade", "string",
+                "valor", "number");
 
         ObjectNode raiz = objeto(
-                "linha_da_amostra", "string",
                 "registro", "string",
                 "cliente", "string",
                 "propriedade", "string",
                 "municipio", "string",
                 "data", "string",
                 "valor", "number",
-                "total_amostras", "integer",
-                "textura", "string",
-                "profundidade", "string");
-        ((ObjectNode) raiz.get("properties")).set("tabelas", tabelas);
-        ((ArrayNode) raiz.get("required")).add("tabelas");
+                "amostra_usada", "string",
+                "profundidade", "string",
+                "textura", "string");
+
+        ObjectNode propriedades = (ObjectNode) raiz.get("properties");
+        ArrayNode obrigatorios = (ArrayNode) raiz.get("required");
+        propriedades.putObject("amostras_no_laudo").put("type", "array").putObject("items").put("type", "string");
+        obrigatorios.add("amostras_no_laudo");
+        propriedades.putObject("medidas").put("type", "array").set("items", medida);
+        obrigatorios.add("medidas");
         return raiz;
     }
 

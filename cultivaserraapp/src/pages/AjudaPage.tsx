@@ -26,7 +26,7 @@ const glossario: Array<[string, string]> = [
   ["Talhão", "Cada área de plantio dentro da propriedade, como \"Talhão do café\" ou \"Horta de baixo\"."],
   ["Hectare (ha)", "Medida de área: 10.000 m², mais ou menos um campo de futebol."],
   ["Laudo de solo", "O resultado que o laboratório entrega depois de analisar a terra coletada no talhão."],
-  ["pH", "Mostra se a terra está ácida (\"azeda\"). Para a maioria das plantas, o bom fica entre 5,5 e 6,5."],
+  ["pH", "Mostra se a terra está ácida (\"azeda\"). Para a maioria das plantas, o bom fica entre 6,0 e 7,0."],
   ["Calagem", "Jogar calcário na terra para corrigir a acidez. Deve ser feita de 60 a 90 dias antes de plantar."],
   ["Matéria orgânica", "Restos de plantas e esterco no solo. Deixa a terra fofa e guarda água."],
   ["Alumínio", "Elemento que, em excesso, queima as raízes. Quanto menos, melhor."],
@@ -43,7 +43,7 @@ const duvidas: Array<[string, string]> = [
   ],
   [
     "Quem decide o que fazer no solo?",
-    "Regras fixas, com faixas de interpretação de análise de solo. A leitura automática só copia os números do laudo; ela não decide nada. As doses de calcário e adubo devem ser confirmadas com um técnico ou com o Incaper.",
+    "Regras fixas, com as faixas de interpretação do Incaper para o Espírito Santo (Prezotti et al., 2007). A dose de calcário é calculada pelo método da saturação por bases, conforme a cultura do talhão. A leitura automática só copia os números do laudo; ela não decide nada. As doses de calcário e adubo devem ser confirmadas com um técnico ou com o Incaper.",
   ],
   [
     "Como coloco o CultivaSerra na tela do celular?",

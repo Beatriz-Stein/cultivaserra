@@ -6,8 +6,12 @@ import br.com.cultivaserra.config.OpenAiProperties;
 import br.com.cultivaserra.ia_prompt.AnaliseSoloPrompt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 
 class OpenAiAnaliseSoloServiceTest {
@@ -17,12 +21,46 @@ class OpenAiAnaliseSoloServiceTest {
 
     @Test
     void deveExigirRespostaNoFormatoJsonSchemaEstrito() {
-        JsonNode requisicao = service.montarRequisicao("file-123", "Talhão do Café");
+        JsonNode requisicao = service.montarRequisicao("file-123", List.of("data:image/jpeg;base64,/9j/"), "Talhão do Café");
 
         JsonNode formato = requisicao.path("text").path("format");
         assertThat(formato.path("type").asText()).isEqualTo("json_schema");
         assertThat(formato.path("strict").asBoolean()).isTrue();
-        assertThat(requisicao.path("input").get(0).path("content").get(1).path("file_id").asText()).isEqualTo("file-123");
+        JsonNode conteudo = requisicao.path("input").get(0).path("content");
+        assertThat(conteudo.get(1).path("file_id").asText()).isEqualTo("file-123");
+        // A página do PDF vai junto, como imagem em alta definição.
+        assertThat(conteudo.get(2).path("type").asText()).isEqualTo("input_image");
+        assertThat(conteudo.get(2).path("detail").asText()).isEqualTo("high");
+        assertThat(requisicao.path("model").asText()).isEqualTo("gpt-4.1-mini");
+        assertThat(requisicao.has("temperature")).isTrue();
+    }
+
+    @Test
+    void deveTransformarCadaPaginaDoPdfEmImagem() throws Exception {
+        byte[] pdf;
+        try (PDDocument documento = new PDDocument()) {
+            documento.addPage(new PDPage());
+            documento.addPage(new PDPage());
+            ByteArrayOutputStream saida = new ByteArrayOutputStream();
+            documento.save(saida);
+            pdf = saida.toByteArray();
+        }
+
+        List<String> paginas = OpenAiAnaliseSoloService.paginasComoImagem(pdf);
+
+        assertThat(paginas).hasSize(2).allMatch(pagina -> pagina.startsWith("data:image/jpeg;base64,"));
+    }
+
+    @Test
+    void pdfQueNaoAbreSegueSemImagens() {
+        assertThat(OpenAiAnaliseSoloService.paginasComoImagem("isto não é um pdf".getBytes())).isEmpty();
+    }
+
+    @Test
+    void modelosDeRaciocinioNaoRecebemTemperature() {
+        assertThat(OpenAiAnaliseSoloService.aceitaTemperatura("gpt-4.1")).isTrue();
+        assertThat(OpenAiAnaliseSoloService.aceitaTemperatura("gpt-5.4")).isFalse();
+        assertThat(OpenAiAnaliseSoloService.aceitaTemperatura("o3")).isFalse();
     }
 
     @Test
@@ -38,16 +76,16 @@ class OpenAiAnaliseSoloServiceTest {
     }
 
     @Test
-    void promptDevePedirNumerosSemConversaoECitarOTalhao() {
+    void promptDevePedirSoTranscricaoLinhaPorLinhaECitarOTalhao() {
         String prompt = AnaliseSoloPrompt.gerarPrompt("Talhão do \"Café\"\n");
 
         assertThat(prompt)
                 .contains("Talhão do  Café")
-                .contains("NÃO CONVERTA UNIDADES")
-                .contains("mmolc/dm³")
-                .contains("linha_da_amostra")
-                .contains("até 15% Arenosa")
-                .contains("ilegível")
+                .contains("NÃO interpreta e NÃO converte")
+                .contains("DA MESMA LINHA")
+                .contains("H e H + Al")
+                .contains("não estiver legível")
+                .doesNotContain("{TALHAO}")
                 .doesNotContain("multiplique por 391");
     }
 
@@ -65,8 +103,11 @@ class OpenAiAnaliseSoloServiceTest {
         objeto.path("required").forEach(nome -> obrigatorios.add(nome.asText()));
         assertThat(obrigatorios).as(caminho + " required").isEqualTo(campos);
         objeto.path("properties").fields().forEachRemaining(campo -> {
-            if ("object".equals(campo.getValue().path("type").asText())) {
-                verificarObjetoEstrito(campo.getValue(), caminho + "." + campo.getKey());
+            JsonNode tipo = campo.getValue();
+            if ("object".equals(tipo.path("type").asText())) {
+                verificarObjetoEstrito(tipo, caminho + "." + campo.getKey());
+            } else if ("array".equals(tipo.path("type").asText()) && "object".equals(tipo.path("items").path("type").asText())) {
+                verificarObjetoEstrito(tipo.path("items"), caminho + "." + campo.getKey() + "[]");
             }
         });
     }

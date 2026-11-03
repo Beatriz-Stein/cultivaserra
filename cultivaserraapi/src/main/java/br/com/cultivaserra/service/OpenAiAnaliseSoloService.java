@@ -6,9 +6,22 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -21,6 +34,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 @Service
 public class OpenAiAnaliseSoloService {
+
+    private static final int MAXIMO_PAGINAS = 3;
+    private static final float DPI_PAGINA = 200;
 
     private final RestClient restClient;
     private final OpenAiProperties properties;
@@ -56,8 +72,9 @@ public class OpenAiAnaliseSoloService {
 
         String fileId = null;
         try {
+            List<String> paginas = paginasComoImagem(laudo.getBytes());
             fileId = enviarArquivo(laudo);
-            return enviarRequisicao(montarRequisicao(fileId, nomeTalhao));
+            return enviarRequisicao(montarRequisicao(fileId, paginas, nomeTalhao));
         } catch (Exception e) {
             throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
         } finally {
@@ -100,12 +117,51 @@ public class OpenAiAnaliseSoloService {
         return extrairTextoDaResposta(response);
     }
 
-    /** Corpo da chamada à Responses API para um PDF já enviado, com saída em JSON Schema estrito. */
-    ObjectNode montarRequisicao(String fileId, String nomeTalhao) {
+    /**
+     * Corpo da chamada à Responses API para um PDF já enviado, com saída em JSON Schema estrito.
+     * Vai o arquivo (a IA aproveita o texto de um PDF digital) e cada página como imagem nítida: com só o
+     * arquivo, um PDF escaneado (foto dentro do PDF) chegava à IA em resolução baixa e ela errava de linha.
+     */
+    ObjectNode montarRequisicao(String fileId, List<String> paginas, String nomeTalhao) {
         ObjectNode requisicao = requisicaoBase(nomeTalhao, properties.model());
-        ((ArrayNode) requisicao.path("input").get(0).path("content"))
-                .addObject().put("type", "input_file").put("file_id", fileId);
+        ArrayNode conteudo = (ArrayNode) requisicao.path("input").get(0).path("content");
+        conteudo.addObject().put("type", "input_file").put("file_id", fileId);
+        for (String pagina : paginas) {
+            conteudo.addObject().put("type", "input_image").put("image_url", pagina).put("detail", "high");
+        }
         return requisicao;
+    }
+
+    /** Páginas do PDF (até 3) em JPEG a 200 dpi. Se não der para desenhar o PDF, segue só com o arquivo. */
+    static List<String> paginasComoImagem(byte[] pdf) {
+        List<String> imagens = new ArrayList<>();
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            PDFRenderer desenhista = new PDFRenderer(documento);
+            int total = Math.min(documento.getNumberOfPages(), MAXIMO_PAGINAS);
+            for (int pagina = 0; pagina < total; pagina++) {
+                BufferedImage imagem = desenhista.renderImageWithDPI(pagina, DPI_PAGINA, ImageType.RGB);
+                imagens.add("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(emJpeg(imagem)));
+            }
+        } catch (Exception e) {
+            log.warn("Não foi possível transformar o PDF do laudo em imagem; a leitura segue só com o arquivo: {}", e.getMessage());
+            imagens.clear();
+        }
+        return imagens;
+    }
+
+    private static byte[] emJpeg(BufferedImage imagem) throws Exception {
+        ImageWriter escritor = ImageIO.getImageWritersByFormatName("jpeg").next();
+        ImageWriteParam parametros = escritor.getDefaultWriteParam();
+        parametros.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        parametros.setCompressionQuality(0.85f);
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        try (ImageOutputStream destino = ImageIO.createImageOutputStream(saida)) {
+            escritor.setOutput(destino);
+            escritor.write(null, new IIOImage(imagem, null, null), parametros);
+        } finally {
+            escritor.dispose();
+        }
+        return saida.toByteArray();
     }
 
     /** Mesma chamada para uma foto do laudo; "high" para a IA enxergar os números pequenos da tabela. */
@@ -119,7 +175,7 @@ public class OpenAiAnaliseSoloService {
     private ObjectNode requisicaoBase(String nomeTalhao, String modelo) {
         ObjectNode requisicao = objectMapper.createObjectNode();
         requisicao.put("model", modelo);
-        requisicao.put("temperature", 0);
+        if (aceitaTemperatura(modelo)) requisicao.put("temperature", 0);
 
         ObjectNode mensagem = requisicao.putArray("input").addObject();
         mensagem.put("role", "user");
@@ -132,6 +188,11 @@ public class OpenAiAnaliseSoloService {
         formato.put("strict", true);
         formato.set("schema", AnaliseSoloPrompt.esquemaResposta());
         return requisicao;
+    }
+
+    /** Os modelos de raciocínio (família gpt-5, o3, o4) recusam o parâmetro temperature. */
+    static boolean aceitaTemperatura(String modelo) {
+        return modelo != null && !modelo.startsWith("gpt-5") && !modelo.matches("o\\d.*");
     }
 
     private String extrairTextoDaResposta(String response) throws Exception {

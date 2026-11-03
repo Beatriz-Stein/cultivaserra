@@ -10,6 +10,15 @@ spring:
 
   # Laudo em PDF ou foto: o padrão do Spring (1 MB) recusava PDFs de laboratório maiores.
   # As fotos já chegam reduzidas pelo navegador; 15 MB é margem para PDFs grandes.
+  # SMTP opcional (ex.: Gmail com senha de app). O servidor só liga quando a variável SPRING_MAIL_HOST
+  # existe (com SPRING_MAIL_PORT, SPRING_MAIL_USERNAME e SPRING_MAIL_PASSWORD); por isso o host não fica aqui.
+  mail:
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+
   servlet:
     multipart:
       max-file-size: 15MB
@@ -22,6 +31,14 @@ app:
   jwt:
     secret: ${APP_JWT_SECRET}
     expiration-ms: ${APP_JWT_EXPIRATION_MS}
+  # "Esqueci minha senha". Com BREVO_API_KEY o e-mail sai pela API da Brevo; sem ela, pelo SMTP
+  # (spring.mail, acima). O remetente precisa estar verificado no provedor.
+  email:
+    remetente: ${EMAIL_REMETENTE:}
+    nome-remetente: CultivaSerra
+    url-frontend: ${FRONTEND_URL:http://localhost:5173}
+    brevo-api-key: ${BREVO_API_KEY:}
+    mostrar-link-no-log: false
 
 management:
   endpoints:

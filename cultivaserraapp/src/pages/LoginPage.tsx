@@ -85,6 +85,9 @@ export function LoginPage() {
                 </button>
               </div>
             </Campo>
+            <Link to="/esqueci-senha" className="-mt-2 justify-self-end text-sm font-semibold text-mata/70 underline hover:text-mata">
+              Esqueci minha senha
+            </Link>
             <button className="mt-1 rounded-full bg-mata px-4 py-3 font-semibold text-white transition hover:bg-folha disabled:opacity-60" disabled={isSubmitting}>
               {isSubmitting ? "Entrando..." : "Entrar"}
             </button>

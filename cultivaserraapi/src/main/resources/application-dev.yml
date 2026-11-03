@@ -22,9 +22,16 @@ spring:
     
 openai:
     api-key: ${OPENAI_API_KEY}
-    model: gpt-4.1-mini
-    model-imagem: gpt-4.1
+    # gpt-5.4: transcreveu certo as 30 linhas de um laudo real em todas as leituras de teste;
+    # o gpt-4.1 escorregava de linha. O gpt-5.5 também acertou, mas levava 25 a 38 s.
+    model: gpt-5.4
+    model-imagem: gpt-5.4
     base-url: https://api.openai.com/v1
+
+# Sem e-mail configurado, o link de "Esqueci minha senha" aparece no log da API (só em desenvolvimento).
+app:
+  email:
+    mostrar-link-no-log: true
 
 logging:
   level:

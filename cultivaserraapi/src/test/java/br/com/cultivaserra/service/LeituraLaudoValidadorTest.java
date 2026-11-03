@@ -39,23 +39,24 @@ class LeituraLaudoValidadorTest {
     }
 
     @Test
-    void deveConverterPotassioEmCmolcParaMgPorDm3() {
+    void deveApenasAvisarPotassioMuitoBaixoSemConverter() {
         AnaliseSolo analise = analiseNormal().potassio(new BigDecimal("0.23")).build();
 
         List<String> avisos = LeituraLaudoValidador.revisar(analise);
 
-        assertThat(analise.getPotassio()).isEqualByComparingTo("90");
-        assertThat(avisos).singleElement().asString().contains("cmolc/dm³");
+        assertThat(analise.getPotassio()).isEqualByComparingTo("0.23");
+        assertThat(avisos).singleElement().asString().contains("cmolc/dm³").contains("0,23");
     }
 
     @Test
-    void deveConverterMateriaOrganicaEmGramasPorQuiloParaDagPorQuilo() {
-        AnaliseSolo analise = analiseNormal().materiaOrganica(new BigDecimal("25")).build();
+    void naoDeveDisfarcarMateriaOrganicaImpossivelDividindoPorDez() {
+        // Antes, 20,39 (que era o % de cálcio na CTC, de outra linha) virava matéria orgânica de 2,04 sem ninguém notar.
+        AnaliseSolo analise = analiseNormal().materiaOrganica(new BigDecimal("20.39")).build();
 
         List<String> avisos = LeituraLaudoValidador.revisar(analise);
 
-        assertThat(analise.getMateriaOrganica()).isEqualByComparingTo("2.5");
-        assertThat(avisos).singleElement().asString().contains("g/kg");
+        assertThat(analise.getMateriaOrganica()).isNull();
+        assertThat(avisos).singleElement().asString().contains("Matéria orgânica").contains("20,39");
     }
 
     @Test

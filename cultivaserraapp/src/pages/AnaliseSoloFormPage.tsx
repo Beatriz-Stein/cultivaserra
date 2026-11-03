@@ -47,17 +47,17 @@ type FormValues = z.infer<typeof schema>;
 type CampoNumerico = Exclude<keyof FormValues, "dataAnalise" | "textura" | "profundidade" | "observacoes" | "arquivoLaudo">;
 
 const acidez: Array<{ chave: CampoNumerico; rotulo: string; unidade?: string; dica: string; exemplo: string }> = [
-  { chave: "ph", rotulo: "pH", dica: 'No laudo: "pH em água". O ideal fica entre 5,5 e 6,5.', exemplo: "5,6" },
-  { chave: "aluminio", rotulo: "Alumínio (Al)", unidade: "cmolc/dm³", dica: "Quanto menor, melhor. Acima de 0,5 prejudica as raízes.", exemplo: "0,2" },
+  { chave: "ph", rotulo: "pH", dica: 'No laudo: "pH em água". O ideal fica entre 6,0 e 7,0.', exemplo: "5,6" },
+  { chave: "aluminio", rotulo: "Alumínio (Al)", unidade: "cmolc/dm³", dica: "Quanto menor, melhor. A partir de 0,3 já prejudica as raízes.", exemplo: "0,2" },
   { chave: "hAl", rotulo: "Acidez potencial (H + Al)", unidade: "cmolc/dm³", dica: 'No laudo aparece como "H+Al".', exemplo: "3,5" },
 ];
 
 const nutrientes: Array<{ chave: CampoNumerico; rotulo: string; unidade: string; dica: string; exemplo: string }> = [
   { chave: "materiaOrganica", rotulo: "Matéria orgânica (MO)", unidade: "dag/kg", dica: "Mesmo valor em %. Bom: acima de 3.", exemplo: "2,5" },
   { chave: "fosforo", rotulo: "Fósforo (P)", unidade: "mg/dm³", dica: "Forma raízes, flores e frutos.", exemplo: "12" },
-  { chave: "potassio", rotulo: "Potássio (K)", unidade: "mg/dm³", dica: "Bom: acima de 150.", exemplo: "90" },
+  { chave: "potassio", rotulo: "Potássio (K)", unidade: "mg/dm³", dica: "Bom: acima de 150 (hortaliças: 200).", exemplo: "90" },
   { chave: "calcio", rotulo: "Cálcio (Ca)", unidade: "cmolc/dm³", dica: "Bom: acima de 4.", exemplo: "2,5" },
-  { chave: "magnesio", rotulo: "Magnésio (Mg)", unidade: "cmolc/dm³", dica: "Bom: acima de 1,5.", exemplo: "0,8" },
+  { chave: "magnesio", rotulo: "Magnésio (Mg)", unidade: "cmolc/dm³", dica: "Bom: acima de 1.", exemplo: "0,8" },
   { chave: "enxofre", rotulo: "Enxofre (S)", unidade: "mg/dm³", dica: "Se não vier no laudo, deixe em branco.", exemplo: "8" },
   { chave: "sodio", rotulo: "Sódio (Na)", unidade: "mg/dm³", dica: "Se não vier no laudo, deixe em branco.", exemplo: "8" },
   { chave: "pRem", rotulo: "Fósforo remanescente (P-rem)", unidade: "mg/L", dica: "Ajuda a interpretar o fósforo.", exemplo: "30" },

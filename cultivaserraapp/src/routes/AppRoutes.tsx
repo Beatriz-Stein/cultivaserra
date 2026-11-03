@@ -3,6 +3,8 @@ import { DashboardLayout } from "../layouts/DashboardLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
+import { EsqueciSenhaPage } from "../pages/EsqueciSenhaPage";
+import { RedefinirSenhaPage } from "../pages/RedefinirSenhaPage";
 import { LandingPage } from "../pages/LandingPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { PropriedadesPage } from "../pages/PropriedadesPage";
@@ -28,6 +30,8 @@ export function AppRoutes() {
         <Route path="/sobre" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registrar" element={<RegisterPage />} />
+        <Route path="/esqueci-senha" element={<EsqueciSenhaPage />} />
+        <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />

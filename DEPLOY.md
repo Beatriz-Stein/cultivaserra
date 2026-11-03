@@ -51,7 +51,26 @@ Faça na ordem abaixo: banco → API → telas. Leva cerca de 30 minutos.
 4. Clique em **Deploy**. Em 1 ou 2 minutos aparece o endereço do sistema, por exemplo
    `https://cultivaserra.vercel.app`. **Esse é o link para mandar às pessoas.**
 
-## 4. Conta de demonstração (opcional)
+## 4. E-mail do "Esqueci minha senha"
+
+O link de troca de senha sai por e-mail pela **Brevo** (gratuita, 300 e-mails por dia). Ela envia por
+HTTP, o que funciona mesmo em hospedagens que bloqueiam SMTP.
+
+1. Crie uma conta em <https://www.brevo.com>.
+2. Em **Senders, Domains & Dedicated IPs** → **Senders**, cadastre o e-mail que vai aparecer como remetente
+   e confirme pelo link que a Brevo manda para ele.
+3. Em **SMTP & API** → **API Keys**, gere uma chave.
+4. No Render, em **Environment**, preencha:
+   - **EMAIL_REMETENTE**: o e-mail confirmado no passo 2
+   - **BREVO_API_KEY**: a chave do passo 3
+   - **FRONTEND_URL**: já vem como `https://cultivaserra.vercel.app`; troque se o Vercel der outro endereço
+5. Teste em "Esqueci minha senha" na tela de login.
+
+Sem a Brevo, dá para usar SMTP (por exemplo, Gmail com "senha de app"): defina `SPRING_MAIL_HOST`,
+`SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME` e `SPRING_MAIL_PASSWORD` no lugar da `BREVO_API_KEY`.
+No computador (Docker), sem nenhum dos dois, o link aparece no log da API: `docker logs cultivaserra-api`.
+
+## 5. Conta de demonstração (opcional)
 
 Para criar o "Sítio Boa Vista" com talhões e análises no sistema publicado:
 

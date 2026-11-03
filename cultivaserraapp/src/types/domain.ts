@@ -93,6 +93,15 @@ export interface FertilidadeSoloResponse {
   recomendacaoPotassio: string;
   recomendacaoMateriaOrganica: string;
   diagnosticoGeral: string;
+  /** Cultura do plantio do talhão usada como referência; null quando não há plantio. */
+  culturaReferencia: string | null;
+  baseInterpretacao: string;
+  saturacaoBasesDesejada: number;
+  /** Calcário PRNT 100% em t/ha (camada de 0 a 20 cm); null para amostra de 20 a 40 cm. */
+  necessidadeCalagem: number | null;
+  referenciaFosforo: string;
+  referenciaPotassio: string;
+  fonte: string;
 }
 
 export interface Cultura {

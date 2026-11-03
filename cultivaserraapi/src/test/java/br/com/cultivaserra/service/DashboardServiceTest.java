@@ -58,7 +58,7 @@ class DashboardServiceTest {
 
     @BeforeEach
     void setUp() {
-        FertilidadeSoloService fertilidadeSoloService = new FertilidadeSoloService(analiseSoloRepository, talhaoService);
+        FertilidadeSoloService fertilidadeSoloService = new FertilidadeSoloService(analiseSoloRepository, talhaoService, plantioRepository);
         service = new DashboardService(
                 usuarioService,
                 propriedadeRepository,

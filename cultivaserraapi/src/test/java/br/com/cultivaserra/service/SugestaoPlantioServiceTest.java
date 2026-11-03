@@ -49,7 +49,7 @@ class SugestaoPlantioServiceTest {
 
     @BeforeEach
     void setUp() {
-        FertilidadeSoloService fertilidade = new FertilidadeSoloService(analiseSoloRepository, talhaoService);
+        FertilidadeSoloService fertilidade = new FertilidadeSoloService(analiseSoloRepository, talhaoService, plantioRepository);
         service = new SugestaoPlantioService(talhaoService, culturaRepository, analiseSoloRepository, plantioRepository, fertilidade);
         when(culturaRepository.findAll()).thenReturn(List.of(cafe, feijao, tomate, cobertura));
     }

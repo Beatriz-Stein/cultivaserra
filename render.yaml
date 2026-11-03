@@ -30,3 +30,10 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
+      # "Esqueci minha senha": endereço das telas (vai no link do e-mail) e envio pela Brevo.
+      - key: FRONTEND_URL
+        value: https://cultivaserra.vercel.app
+      - key: EMAIL_REMETENTE
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false

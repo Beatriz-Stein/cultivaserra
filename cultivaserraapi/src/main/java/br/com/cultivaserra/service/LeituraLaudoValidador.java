@@ -2,7 +2,6 @@ package br.com.cultivaserra.service;
 
 import br.com.cultivaserra.entity.AnaliseSolo;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,9 +9,10 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Confere os valores que a IA leu do laudo antes de salvar.
- * Valor fora de uma faixa possível não é salvo (fica em branco para o produtor conferir);
- * dois enganos de unidade comuns e inconfundíveis são convertidos, sempre com aviso.
+ * Confere os valores lidos do laudo antes de salvar.
+ * Valor fora de uma faixa possível não é salvo (fica em branco para o produtor conferir) e gera aviso.
+ * Nada é convertido aqui: converter por "palpite" escondia erros de leitura (um número da linha errada
+ * virava um valor plausível). A conversão de unidades é feita só quando o laudo diz a unidade (MapeadorMedidasLaudo).
  */
 final class LeituraLaudoValidador {
 
@@ -22,23 +22,11 @@ final class LeituraLaudoValidador {
     static List<String> revisar(AnaliseSolo analise) {
         List<String> avisos = new ArrayList<>();
 
-        // Potássio abaixo de 3 só faz sentido em cmolc/dm³ (em mg/dm³ o mínimo comum passa de 10).
+        // Potássio abaixo de 3 mg/dm³ é quase impossível: o número pode estar em cmolc/dm³. Só avisa, não converte.
         BigDecimal potassio = analise.getPotassio();
         if (potassio != null && potassio.signum() > 0 && potassio.compareTo(new BigDecimal("3")) < 0) {
-            BigDecimal convertido = potassio.multiply(new BigDecimal("391")).setScale(0, RoundingMode.HALF_UP);
-            analise.setPotassio(convertido);
-            avisos.add("O potássio parecia estar em cmolc/dm³ (" + potassio.toPlainString() + "). Convertemos para "
-                    + convertido.toPlainString() + " mg/dm³. Confira no laudo.");
-        }
-
-        // Matéria orgânica acima de 15 só faz sentido em g/kg; o sistema usa dag/kg (%).
-        BigDecimal materiaOrganica = analise.getMateriaOrganica();
-        if (materiaOrganica != null && materiaOrganica.compareTo(new BigDecimal("15")) > 0
-                && materiaOrganica.compareTo(new BigDecimal("150")) <= 0) {
-            BigDecimal convertido = materiaOrganica.divide(BigDecimal.TEN, 2, RoundingMode.HALF_UP);
-            analise.setMateriaOrganica(convertido);
-            avisos.add("A matéria orgânica parecia estar em g/kg (" + materiaOrganica.toPlainString() + "). Convertemos para "
-                    + convertido.toPlainString() + " dag/kg. Confira no laudo.");
+            avisos.add("O potássio lido (" + potassio.toPlainString().replace('.', ',')
+                    + ") está muito baixo para mg/dm³: o laudo pode estar em cmolc/dm³. Confira a unidade no laudo.");
         }
 
         faixa(avisos, "pH", analise::getPh, analise::setPh, "3", "9.5");

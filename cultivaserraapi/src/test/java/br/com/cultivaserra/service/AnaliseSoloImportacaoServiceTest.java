@@ -113,9 +113,13 @@ class AnaliseSoloImportacaoServiceTest {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
         String json = jsonValido()
-                .replace("\"valor\": 31.56,", "\"valor\": 31.56, \"total_amostras\": 3, \"textura\": \"Argilosa\", \"profundidade\": \"0-20\",")
-                .replace("\"ph\": 5.1", "\"ph\": 51")
-                .replace("\"materia_organica\": 1.9", "\"materia_organica\": 1.9, \"enxofre\": 7, \"p_rem\": 28");
+                .replace("\"amostras_no_laudo\": [\"Área 1\"]", "\"amostras_no_laudo\": [\"Área 1\", \"Área 2\", \"Área 3\"]")
+                .replace("\"textura\": null", "\"textura\": \"Argilosa\"")
+                .replace("\"profundidade\": null", "\"profundidade\": \"0 a 20 cm\"")
+                .replace("\"unidade\":null,\"valor\":5.1", "\"unidade\":null,\"valor\":51")
+                .replace("\"valor\":1.9}", "\"valor\":1.9}, "
+                        + "{\"rotulo\":\"S - Enxofre\",\"unidade\":\"mg/dm³\",\"valor\":7}, "
+                        + "{\"rotulo\":\"P-rem - Fósforo remanescente\",\"unidade\":\"mg/L\",\"valor\":28}");
         when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), eq("Talhão Café 01"))).thenReturn(json);
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
@@ -135,6 +139,26 @@ class AnaliseSoloImportacaoServiceTest {
         assertThat(salva.getEnxofre()).isEqualByComparingTo("7");
         assertThat(salva.getPRem()).isEqualByComparingTo("28");
         assertThat(salva.getTextura()).isEqualTo("Argilosa");
+        assertThat(salva.getProfundidade()).isEqualTo("0-20");
+    }
+
+    @Test
+    void deveAvisarQuandoAsContasDoLaudoNaoFecham() throws Exception {
+        prepararEntidades();
+        MockMultipartFile arquivo = pdfValido();
+        // Potássio no lugar do fósforo: o laudo informa soma de bases 2, mas Ca + Mg + K lidos somam bem mais.
+        String json = jsonValido().replace("\"unidade\":\"mg/dm³\",\"valor\":73", "\"unidade\":\"mg/dm³\",\"valor\":680");
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(json);
+        when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
+            AnaliseSolo analise = invocation.getArgument(0);
+            analise.setId(13L);
+            return analise;
+        });
+        when(analiseSoloRepository.save(any(AnaliseSolo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.importar(1L, 3L, arquivo);
+
+        assertThat(response.avisos()).anyMatch(aviso -> aviso.startsWith("Confira o potássio") && aviso.contains("a soma de bases"));
     }
 
     @Test
@@ -307,30 +331,26 @@ class AnaliseSoloImportacaoServiceTest {
           "municipio": "Guarapari",
           "data": "2026-04-20",
           "valor": 31.56,
-          "tabelas": {
-            "identificacao": {
-              "referencia_laboratorio": "1",
-              "referencia_cliente": "Área 1"
-            },
-            "analise_quimica": {
-              "ph": 5.1,
-              "fosforo": 8,
-              "potassio": 73,
-              "sodio": 15,
-              "calcio": 1.2,
-              "magnesio": 0.6,
-              "aluminio": 1.1,
-              "hidrogenio_aluminio": 5.1,
-              "materia_organica": 1.9
-            },
-            "indices": {
-              "soma_bases": 2,
-              "ctc_efetiva": 3,
-              "ctc_potencial": 7.1,
-              "saturacao_bases": 28,
-              "saturacao_aluminio": 36
-            }
-          }
+          "amostra_usada": "Área 1",
+          "amostras_no_laudo": ["Área 1"],
+          "profundidade": null,
+          "textura": null,
+          "medidas": [
+            {"rotulo":"pH em água","unidade":null,"valor":5.1},
+            {"rotulo":"P - Fósforo - Extrator Mehlich-1","unidade":"mg/dm³","valor":8},
+            {"rotulo":"K - Potássio - Extrator Mehlich-1","unidade":"mg/dm³","valor":73},
+            {"rotulo":"Na - Sódio - Extrator Mehlich-1","unidade":"mg/dm³","valor":15},
+            {"rotulo":"Ca - Cálcio - Extrator KCL - mol/L","unidade":"cmolc/dm³","valor":1.2},
+            {"rotulo":"Mg - Magnésio - Extrator KCL - mol/L","unidade":"cmolc/dm³","valor":0.6},
+            {"rotulo":"Al - Alumínio - Extrator KCL - mol/L","unidade":"cmolc/dm³","valor":1.1},
+            {"rotulo":"H + Al - SMP","unidade":"cmolc/dm³","valor":5.1},
+            {"rotulo":"MO - Matéria Orgânica","unidade":"dag/kg","valor":1.9},
+            {"rotulo":"SB - Soma de bases trocáveis","unidade":"cmolc/dm³","valor":2},
+            {"rotulo":"t - Capacidade de troca catiônica efetiva","unidade":"cmolc/dm³","valor":3},
+            {"rotulo":"T - Capacidade de troca catiônica a pH 7 (C.T.C.)","unidade":"cmolc/dm³","valor":7.1},
+            {"rotulo":"V - Índice de saturação em bases","unidade":"%","valor":28},
+            {"rotulo":"m - Índice de saturação em alumínio","unidade":"%","valor":36}
+          ]
         }
         """;
     }
@@ -340,11 +360,9 @@ class AnaliseSoloImportacaoServiceTest {
         {
           "registro": "3698",
           "data": null,
-          "tabelas": {
-            "identificacao": {},
-            "analise_quimica": {},
-            "indices": {}
-          }
+          "amostra_usada": null,
+          "amostras_no_laudo": [],
+          "medidas": []
         }
         """;
     }

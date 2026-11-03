@@ -41,7 +41,7 @@ class AnaliseSoloServiceTest {
     void setUp() {
         userHomeOriginal = System.getProperty("user.home");
         System.setProperty("user.home", tempDir.toString());
-        service = new AnaliseSoloService(analiseSoloRepository, talhaoService, new FertilidadeSoloService(analiseSoloRepository, talhaoService));
+        service = new AnaliseSoloService(analiseSoloRepository, talhaoService, new FertilidadeSoloService(analiseSoloRepository, talhaoService, org.mockito.Mockito.mock(br.com.cultivaserra.repository.PlantioRepository.class)));
     }
 
     @AfterEach

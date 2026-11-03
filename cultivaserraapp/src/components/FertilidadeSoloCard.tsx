@@ -108,10 +108,14 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
     nivelDe("nutriente", fertilidade.classificacaoCalcio) === "ruim" || nivelDe("nutriente", fertilidade.classificacaoMagnesio) === "ruim";
 
   const acoes: Array<{ titulo: string; porque: string; quando: string }> = [];
-  if (nivelPh !== "bom" || nivelV === "ruim") {
+  const calagem = fertilidade.necessidadeCalagem;
+  const precisaCalcario = calagem !== null ? calagem > 0 : nivelPh !== "bom" || nivelV === "ruim";
+  if (precisaCalcario) {
     acoes.push({
-      titulo: "Aplicar calcário",
+      titulo: calagem ? `Aplicar calcário: ${nf.format(calagem)} t/ha` : "Aplicar calcário",
       porque: `O solo está ácido ("azedo"). O calcário corrige a acidez e ajuda a planta a aproveitar os nutrientes.${
+        calagem ? ` São cerca de ${nf.format(Math.round(calagem * 100))} g por metro quadrado (calcário PRNT 100%), espalhados e misturados na terra.` : ""
+      }${
         nivelCaMg ? " Prefira o calcário dolomítico, que também repõe cálcio e magnésio." : ""
       }`,
       quando: "De 60 a 90 dias antes de plantar.",
@@ -157,18 +161,18 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
     /** Faixa boa, com os mesmos limites da classificação do backend (FertilidadeSoloService). */
     referencia: string;
   }> = [
-    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido.", referencia: "de 5,5 a 6,5" },
+    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido.", referencia: "de 6,0 a 7,0" },
     { nome: "Matéria orgânica", sigla: "MO", valor: analise?.materiaOrganica, unidade: "dag/kg", classificacao: fertilidade.classificacaoMateriaOrganica, nivel: nivelMo, serve: "Restos de plantas e esterco. Deixa o solo fofo e guarda água.", referencia: "acima de 3 dag/kg" },
-    { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos.", referencia: `acima de ${(analise?.pRem ?? 0) >= 20 ? 15 : 10} mg/dm³` },
-    { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos.", referencia: "acima de 150 mg/dm³" },
+    { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos.", referencia: fertilidade.referenciaFosforo },
+    { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos.", referencia: fertilidade.referenciaPotassio },
     { nome: "Cálcio", sigla: "Ca", valor: analise?.calcio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoCalcio, nivel: nivelDe("nutriente", fertilidade.classificacaoCalcio), serve: "Fortalece as raízes e a estrutura da planta.", referencia: "acima de 4 cmolc/dm³" },
-    { nome: "Magnésio", sigla: "Mg", valor: analise?.magnesio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoMagnesio, nivel: nivelDe("nutriente", fertilidade.classificacaoMagnesio), serve: "Deixa as folhas verdes e ajuda a planta a se alimentar da luz.", referencia: "acima de 1,5 cmolc/dm³" },
-    { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor.", referencia: "até 0,5 cmolc/dm³" },
+    { nome: "Magnésio", sigla: "Mg", valor: analise?.magnesio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoMagnesio, nivel: nivelDe("nutriente", fertilidade.classificacaoMagnesio), serve: "Deixa as folhas verdes e ajuda a planta a se alimentar da luz.", referencia: "acima de 1 cmolc/dm³" },
+    { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor.", referencia: "abaixo de 0,3 cmolc/dm³" },
   ];
 
   const tecnicos = [
-    { titulo: "Saturação por bases (V%)", valor: `${nf.format(fertilidade.saturacaoBases)}%`, explica: "Quanto do solo está ocupado por nutrientes bons. Acima de 50–60% é desejável." },
-    { titulo: "Saturação por alumínio (m%)", valor: `${nf.format(fertilidade.saturacaoAluminio)}%`, explica: "Quanto do solo está ocupado por alumínio. Quanto menor, melhor." },
+    { titulo: "Saturação por bases (V%)", valor: `${nf.format(fertilidade.saturacaoBases)}%`, explica: `Quanto do solo está ocupado por nutrientes bons. Para esta cultura, o ideal é chegar a ${nf.format(fertilidade.saturacaoBasesDesejada)}%.` },
+    { titulo: "Saturação por alumínio (m%)", valor: `${nf.format(fertilidade.saturacaoAluminio)}%`, explica: "Quanto do solo está ocupado por alumínio. Quanto menor, melhor: abaixo de 20% é baixa." },
     { titulo: "CTC total", valor: nf.format(fertilidade.ctcTotal), explica: "Capacidade do solo de segurar nutrientes, como uma 'caixa d'água' de adubo." },
     { titulo: "Soma de bases (SB)", valor: nf.format(fertilidade.somaBases), explica: "Total de cálcio, magnésio, potássio e sódio no solo." },
   ];
@@ -226,6 +230,7 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
           <div>
             <h2 className="font-semibold text-2xl text-mata">Como está cada item do solo</h2>
             <p className="mt-1 text-sm text-mata/60">Verde está bom, amarelo merece atenção e vermelho precisa de correção.</p>
+            <p className="mt-1 text-sm text-mata/60">{fertilidade.baseInterpretacao}</p>
           </div>
           <div className="flex gap-3 text-xs text-mata/60">
             {(["bom", "atencao", "ruim"] as Nivel[]).map((nivel) => (
@@ -289,6 +294,9 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
           <p><strong>Potássio:</strong> {fertilidade.recomendacaoPotassio}</p>
           <p><strong>Matéria orgânica:</strong> {fertilidade.recomendacaoMateriaOrganica}</p>
         </div>
+        <p className="mt-4 text-xs leading-5 text-mata/55">
+          Faixas e cálculos: {fertilidade.fonte} O índice de 0 a 100 é uma nota do CultivaSerra que combina essas classes.
+        </p>
       </details>
 
       {/* Próximo passo */}
