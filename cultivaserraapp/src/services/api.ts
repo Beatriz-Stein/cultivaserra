@@ -21,7 +21,7 @@ api.interceptors.response.use(
     const rotaDeAutenticacao = String(error.config?.url ?? "").startsWith("/auth/");
     if (error.response?.status === 401 && !rotaDeAutenticacao) {
       limparSessao();
-      window.location.href = "/login";
+      window.location.href = "/login?sessao=expirada";
     }
     return Promise.reject(error);
   },

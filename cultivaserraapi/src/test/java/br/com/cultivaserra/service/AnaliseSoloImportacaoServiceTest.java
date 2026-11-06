@@ -87,7 +87,7 @@ class AnaliseSoloImportacaoServiceTest {
         when(usuarioService.getUsuarioAutenticado()).thenReturn(usuario);
         when(propriedadeService.obterEntidadeDoUsuario(1L)).thenReturn(propriedade);
         when(talhaoRepository.findById(3L)).thenReturn(Optional.of(talhao));
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(jsonValido());
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo)).thenReturn(jsonValido());
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(10L);
@@ -120,7 +120,7 @@ class AnaliseSoloImportacaoServiceTest {
                 .replace("\"valor\":1.9}", "\"valor\":1.9}, "
                         + "{\"rotulo\":\"S - Enxofre\",\"unidade\":\"mg/dm³\",\"valor\":7}, "
                         + "{\"rotulo\":\"P-rem - Fósforo remanescente\",\"unidade\":\"mg/L\",\"valor\":28}");
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), eq("Talhão Café 01"))).thenReturn(json);
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo)).thenReturn(json);
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(11L);
@@ -148,7 +148,7 @@ class AnaliseSoloImportacaoServiceTest {
         MockMultipartFile arquivo = pdfValido();
         // Potássio no lugar do fósforo: o laudo informa soma de bases 2, mas Ca + Mg + K lidos somam bem mais.
         String json = jsonValido().replace("\"unidade\":\"mg/dm³\",\"valor\":73", "\"unidade\":\"mg/dm³\",\"valor\":680");
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(json);
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo)).thenReturn(json);
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(13L);
@@ -165,7 +165,7 @@ class AnaliseSoloImportacaoServiceTest {
     void deveAceitarFotoDoLaudoESalvarComExtensaoDeImagem() throws Exception {
         prepararEntidades();
         MockMultipartFile foto = new MockMultipartFile("arquivo", "laudo.jpg", "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(foto), anyString())).thenReturn(jsonValido());
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(foto)).thenReturn(jsonValido());
         when(analiseSoloRepository.saveAndFlush(any(AnaliseSolo.class))).thenAnswer(invocation -> {
             AnaliseSolo analise = invocation.getArgument(0);
             analise.setId(12L);
@@ -194,7 +194,7 @@ class AnaliseSoloImportacaoServiceTest {
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("vazio");
-        verify(openAiAnaliseSoloService, never()).extrairJsonDoLaudo(any(), any());
+        verify(openAiAnaliseSoloService, never()).extrairJsonDoLaudo(any());
     }
 
     @Test
@@ -219,7 +219,7 @@ class AnaliseSoloImportacaoServiceTest {
     void deveRecusarJsonSemDataENaoSalvarArquivo() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn(jsonSemData());
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo)).thenReturn(jsonSemData());
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)
@@ -232,7 +232,7 @@ class AnaliseSoloImportacaoServiceTest {
     void deveRecusarJsonInvalido() {
         prepararEntidades();
         MockMultipartFile arquivo = pdfValido();
-        when(openAiAnaliseSoloService.extrairJsonDoLaudo(eq(arquivo), anyString())).thenReturn("{json invalido");
+        when(openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo)).thenReturn("{json invalido");
 
         assertThatThrownBy(() -> service.importar(1L, 3L, arquivo))
                 .isInstanceOf(RegraNegocioException.class)

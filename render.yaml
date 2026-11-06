@@ -1,4 +1,4 @@
-# API do CultivaSerra no Render (plano gratuito). O banco MySQL fica no Aiven; as telas, no Vercel.
+# API do CultivaSerra no Render (plano gratuito). O banco PostgreSQL fica no Neon; as telas, no Vercel.
 # Passo a passo em DEPLOY.md.
 services:
   - type: web

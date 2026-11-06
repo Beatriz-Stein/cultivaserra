@@ -69,7 +69,7 @@ class PlantioServiceTest {
         LocalDate inicio = LocalDate.now().minusDays(10);
         prepararCriacao();
 
-        PlantioResponse resposta = service.criar(1L, new PlantioRequest(3L, inicio, null, new BigDecimal("1.5"), null));
+        PlantioResponse resposta = service.criar(1L, new PlantioRequest(3L, inicio, null, new BigDecimal("1.5"), null, null));
 
         assertThat(resposta.dataPrevisaoColheita()).isEqualTo(inicio.plusDays(95));
         assertThat(resposta.status()).isEqualTo(StatusPlantioEnum.EM_ANDAMENTO);
@@ -81,7 +81,7 @@ class PlantioServiceTest {
     void deveCriarComoPlanejadoQuandoDataDePlantioEstaNoFuturo() {
         prepararCriacao();
 
-        PlantioResponse resposta = service.criar(1L, new PlantioRequest(3L, LocalDate.now().plusDays(7), null, null, null));
+        PlantioResponse resposta = service.criar(1L, new PlantioRequest(3L, LocalDate.now().plusDays(7), null, null, null, null));
 
         assertThat(resposta.status()).isEqualTo(StatusPlantioEnum.PLANEJADO);
         assertThat(resposta.progresso()).isZero();
@@ -92,7 +92,7 @@ class PlantioServiceTest {
         when(talhaoService.obterEntidadeDoUsuario(1L)).thenReturn(talhao);
         when(culturaRepository.findById(3L)).thenReturn(Optional.of(feijao));
 
-        assertThatThrownBy(() -> service.criar(1L, new PlantioRequest(3L, LocalDate.now(), null, new BigDecimal("5"), null)))
+        assertThatThrownBy(() -> service.criar(1L, new PlantioRequest(3L, LocalDate.now(), null, new BigDecimal("5"), null, null)))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("área plantada");
     }

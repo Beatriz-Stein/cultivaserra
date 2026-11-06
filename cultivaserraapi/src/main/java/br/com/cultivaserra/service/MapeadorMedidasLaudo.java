@@ -36,7 +36,7 @@ final class MapeadorMedidasLaudo {
 
     static final BigDecimal FATOR_K = new BigDecimal("391");
     static final BigDecimal FATOR_NA = new BigDecimal("230");
-    private static final BigDecimal FATOR_CARBONO_PARA_MO = new BigDecimal("1.724");
+    private static final BigDecimal FATOR_CARBONO_PARA_MO = new BigDecimal("1.72");
     private static final BigDecimal DEZ = BigDecimal.TEN;
 
     private static final Pattern RELACAO_ENTRE_BASES = Pattern.compile("\\b(ca|mg|k)\\s*/\\s*(ca|mg|k)\\b");
@@ -184,7 +184,7 @@ final class MapeadorMedidasLaudo {
         return desconhecida(nome, unidade, avisos);
     }
 
-    /** Matéria orgânica: dag/kg ou % fica igual; g/kg divide por 10; carbono orgânico multiplica por 1,724. */
+    /** Matéria orgânica: dag/kg ou % fica igual; g/kg divide por 10; carbono orgânico multiplica por 1,72 (Guia, p. 30). */
     private static BigDecimal materiaOrganica(BigDecimal valor, String u, String unidade, boolean carbono, List<String> avisos) {
         BigDecimal emDagKg;
         if (u.isEmpty() || u.startsWith("dag") || u.startsWith("%")) {

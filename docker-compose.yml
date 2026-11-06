@@ -1,21 +1,20 @@
 services:
-  mysql:
-    image: mysql:8.4
-    container_name: cultivaserra-mysql
+  postgres:
+    image: postgres:16
+    container_name: cultivaserra-postgres
     environment:
-      MYSQL_DATABASE: cultivaserradb
-      MYSQL_USER: cultivaserra
-      MYSQL_PASSWORD: cultivaserra123
-      MYSQL_ROOT_PASSWORD: root
+      POSTGRES_DB: cultivaserradb
+      POSTGRES_USER: cultivaserra
+      POSTGRES_PASSWORD: cultivaserra123
     ports:
-      - "3306:3306"
+      - "5432:5432"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD-SHELL", "pg_isready -U cultivaserra -d cultivaserradb"]
       interval: 10s
       timeout: 5s
       retries: 10
     volumes:
-      - cultivaserra_mysql_data:/var/lib/mysql
+      - cultivaserra_postgres_data:/var/lib/postgresql/data
 
   cultivaserraapi:
     build:
@@ -24,7 +23,7 @@ services:
     container_name: cultivaserra-api
     environment:
       SPRING_PROFILES_ACTIVE: dev
-      DB_URL: jdbc:mysql://mysql:3306/cultivaserradb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:postgresql://postgres:5432/cultivaserradb
       DB_USERNAME: cultivaserra
       DB_PASSWORD: cultivaserra123
       APP_JWT_SECRET: ${APP_JWT_SECRET:?Defina APP_JWT_SECRET no arquivo .env}
@@ -35,7 +34,7 @@ services:
       EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
     ports:
       - "8080:8080"
@@ -55,4 +54,4 @@ services:
       - "5173:5173"
 
 volumes:
-  cultivaserra_mysql_data:
+  cultivaserra_postgres_data:

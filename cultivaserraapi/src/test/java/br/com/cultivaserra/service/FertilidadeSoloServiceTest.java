@@ -10,6 +10,7 @@ import br.com.cultivaserra.entity.Cultura;
 import br.com.cultivaserra.entity.Plantio;
 import br.com.cultivaserra.enums.StatusPlantioEnum;
 import br.com.cultivaserra.entity.Talhao;
+import br.com.cultivaserra.entity.TipoIrrigacao;
 import br.com.cultivaserra.repository.AnaliseSoloRepository;
 import br.com.cultivaserra.repository.PlantioRepository;
 import java.math.BigDecimal;
@@ -249,12 +250,178 @@ class FertilidadeSoloServiceTest {
         assertThat(response.necessidadeCalagem()).isNull();
     }
 
+    // ---- Valores que faltam no laudo não podem virar zero ----
+
+    @Test
+    void semHMaisAlNaoDispensaOCalcario() {
+        // Antes: H + Al em branco virava 0, a CTC total ficava igual à SB, a V% dava 100% e a NC dava 0
+        // ("não há necessidade de calagem") num solo ácido.
+        AnaliseSolo analise = analisePadrao().ph(new BigDecimal("4.8")).hAl(null).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analise));
+
+        FertilidadeSoloResponse response = service.calcular(1L);
+
+        assertThat(response.saturacaoBases()).isNull();
+        assertThat(response.ctcTotal()).isNull();
+        assertThat(response.necessidadeCalagem()).isNull();
+        assertThat(response.classificacaoSaturacaoBases()).isEqualTo("Não informado");
+        assertThat(response.recomendacaoCalagem()).contains("Não dá para calcular").contains("H + Al");
+        assertThat(response.baseInterpretacao()).contains("Sem valor no laudo").contains("saturação por bases");
+    }
+
+    @Test
+    void semHMaisAlUsaAVDoLaudoQuandoALeituraNaoFoiEditada() {
+        AnaliseSolo analise = analisePadrao().hAl(null).saturacaoBases(new BigDecimal("28")).ctcTotal(new BigDecimal("7.1")).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analise));
+
+        FertilidadeSoloResponse response = service.calcular(1L);
+
+        assertThat(response.saturacaoBases()).isEqualByComparingTo("28");
+        // (60 - 28) x 7,1 / 100 = 2,27 t/ha
+        assertThat(response.necessidadeCalagem()).isEqualByComparingTo("2.27");
+    }
+
+    @Test
+    void itemSemValorFicaForaDaNotaEmVezDeContarComoZeroOuComoOtimo() {
+        // Antes: alumínio em branco virava "Ausente" (nota máxima) e fósforo em branco virava "Baixo".
+        AnaliseSolo completa = analisePadrao().build();
+        AnaliseSolo semAluminioEFosforo = analisePadrao().aluminio(null).fosforo(null).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(semAluminioEFosforo));
+
+        FertilidadeSoloResponse response = service.calcular(1L);
+
+        assertThat(response.classificacaoAluminio()).isEqualTo("Não informado");
+        assertThat(response.classificacaoFosforo()).isEqualTo("Não informado");
+        assertThat(response.saturacaoAluminio()).isNull();
+        assertThat(response.recomendacaoFosforo()).contains("não traz o fósforo");
+
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(completa));
+        // Na completa, o fósforo baixo (8, anual, textura média) puxa a nota para baixo; sem ele, a nota sobe.
+        assertThat(response.indiceFertilidade()).isGreaterThan(service.calcular(1L).indiceFertilidade());
+    }
+
+    @Test
+    void gessoNaoEIndicadoPorCalcioEmBranco() {
+        // Antes: cálcio em branco virava 0, "cálcio baixo" e indicação de gesso. Sem Ca não há m% nem critério.
+        AnaliseSolo analise = analisePadrao().profundidade("20-40").calcio(null).aluminio(new BigDecimal("0.2")).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analise));
+
+        assertThat(service.calcular(1L).recomendacaoGessagem()).startsWith("Não dá para avaliar o gesso");
+    }
+
+    // ---- Regras do Manual (Prezotti et al., 2007) e do Guia (2013) ----
+
+    @Test
+    void gessoPelaSaturacaoPorAluminioDoManual() {
+        // Manual, p. 47: m acima de 40% na camada de 20 a 40 cm indica gesso, mesmo com Ca acima de 0,5.
+        // Ca 0,6 + Mg 0,2 + K 39,1 mg (0,1) = SB 0,9; Al 0,9 -> t 1,8 e m = 50%.
+        AnaliseSolo analise = analisePadrao().profundidade("20-40").calcio(new BigDecimal("0.6")).magnesio(new BigDecimal("0.2"))
+                .potassio(new BigDecimal("39.1")).aluminio(new BigDecimal("0.9")).hAl(new BigDecimal("5.0")).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analise));
+
+        assertThat(service.calcular(1L).recomendacaoGessagem()).startsWith("Há indicação de gesso (saturação por alumínio acima de 40%");
+    }
+
+    @Test
+    void vDesejadaDoManualMudaComIrrigacao() {
+        // Milho: 60% sem irrigação e 70% irrigado (Manual, p. 250).
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Milho")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().build()));
+        assertThat(service.calcular(1L).saturacaoBasesDesejada()).isEqualByComparingTo("60");
+
+        Talhao irrigado = Talhao.builder().id(10L).tipoIrrigacao(TipoIrrigacao.builder().nome("Gotejamento").build()).build();
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().talhao(irrigado).build()));
+        assertThat(service.calcular(1L).saturacaoBasesDesejada()).isEqualByComparingTo("70");
+    }
+
+    @Test
+    void adubacaoDePlantioDaAlfacePelaTabelaDoManual() {
+        // Manual, p. 172: P baixo e K médio -> 40 - 300 - 80 kg/ha de N - P2O5 - K2O.
+        // Hortaliça, textura média: P 8 < 60 é baixo; K 100 entre 80 e 200 é médio.
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Alface")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().build()));
+
+        FertilidadeSoloResponse.Adubacao adubacao = service.calcular(1L).adubacao();
+
+        assertThat(adubacao.plantio()).containsExactly("N 40 kg/ha", "P₂O₅: 300 kg/ha (fósforo baixo)", "K₂O: 80 kg/ha (potássio médio)");
+        assertThat(adubacao.fonte()).contains("p. 172");
+    }
+
+    @Test
+    void cafeUsaAsClassesDeFosforoPropriasPeloPRem() {
+        // Manual, p. 114: P-rem 20 a 40, P = 25 é médio (20 a 50) -> 30 g de P2O5 por cova de 40 x 40 x 40.
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Café arábica")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().fosforo(new BigDecimal("25")).pRem(new BigDecimal("30")).build()));
+
+        assertThat(service.calcular(1L).adubacao().plantio().getFirst()).startsWith("P₂O₅ na cova de 40 x 40 x 40 cm: 30 g/cova");
+    }
+
+    @Test
+    void producaoDoCafeArabicaPelaProdutividadeEsperada() {
+        // Manual, p. 115: 40 sc/ha está na linha 31–50 -> N 320; K 100 mg/dm³ (60–120) -> K2O 220;
+        // P-rem 30 (20 a 40) e P 8 (5–10) é baixo -> P2O5 70 kg/ha.
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Café arábica", "40")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().pRem(new BigDecimal("30")).build()));
+
+        assertThat(service.calcular(1L).adubacao().producao())
+                .contains("N: 320 kg/ha", "P₂O₅: 70 kg/ha (fósforo baixo para o café)", "K₂O: 220 kg/ha");
+    }
+
+    @Test
+    void producaoDoCafeConilonTemLinhasAteMaisDe170Sacas() {
+        // Manual, p. 116: 150 sc/ha está na linha 131–170 -> N 560; K 100 -> K2O 460; P 25 com P-rem 30 é alto -> 40.
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Café conilon", "150")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().fosforo(new BigDecimal("25")).pRem(new BigDecimal("30")).build()));
+
+        assertThat(service.calcular(1L).adubacao().producao())
+                .contains("N: 560 kg/ha", "P₂O₅: 40 kg/ha (fósforo alto para o café)", "K₂O: 460 kg/ha");
+    }
+
+    @Test
+    void producaoDaBananaSemIrrigacao() {
+        // Manual, p. 136: 18 t/ha está na coluna 16–20 -> N 150; perene, textura média: P 8 baixo -> 80; K 100 médio -> 200.
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Banana-prata", "18")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().build()));
+
+        assertThat(service.calcular(1L).adubacao().producao())
+                .contains("N: 150 kg/ha", "P₂O₅: 80 kg/ha (fósforo baixo)", "K₂O: 200 kg/ha (potássio médio)");
+    }
+
+    @Test
+    void semProdutividadeEsperadaPedeParaInformar() {
+        when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(10L)).thenReturn(List.of(plantio("Café arábica")));
+        when(analiseSoloRepository.findById(1L)).thenReturn(Optional.of(analisePadrao().build()));
+
+        assertThat(service.calcular(1L).adubacao().producao()).singleElement().asString().contains("sacas por hectare");
+    }
+
+    @Test
+    void phAcimaDe6e5SaiDaFaixaAdequada() {
+        // Manual, Figura 1 (p. 44), e Guia, p. 17: faixa adequada de 6,0 a 6,5.
+        assertThat(FertilidadeSoloService.classificarPh(new BigDecimal("6.5"))).isEqualTo("Adequado");
+        assertThat(FertilidadeSoloService.classificarPh(new BigDecimal("6.8"))).isEqualTo("Acima do ideal");
+    }
+
+    @Test
+    void tipoDeCalcarioPelaRelacaoCaMg() {
+        // Manual, p. 46: Ca:Mg de 3:1 a 4:1; relação alta pede dolomítico, baixa pede calcítico.
+        assertThat(FertilidadeSoloService.tipoCalcario(analisePadrao().calcio(new BigDecimal("3.0")).magnesio(new BigDecimal("0.5")).build()))
+                .isEqualTo("dolomítico");
+        assertThat(FertilidadeSoloService.tipoCalcario(analisePadrao().calcio(new BigDecimal("1.0")).magnesio(new BigDecimal("0.8")).build()))
+                .isEqualTo("calcítico");
+    }
+
     private Plantio plantio(String cultura) {
+        return plantio(cultura, null);
+    }
+
+    private Plantio plantio(String cultura, String produtividadeEsperada) {
         return Plantio.builder()
                 .id(5L)
                 .cultura(Cultura.builder().id(1L).nome(cultura).build())
                 .dataInicio(LocalDate.of(2026, 1, 10))
                 .status(StatusPlantioEnum.EM_ANDAMENTO)
+                .produtividadeEsperada(produtividadeEsperada == null ? null : new BigDecimal(produtividadeEsperada))
                 .build();
     }
 

@@ -2,6 +2,7 @@ package br.com.cultivaserra.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record FertilidadeSoloResponse(
         Long analiseSoloId,
@@ -42,6 +43,22 @@ public record FertilidadeSoloResponse(
         BigDecimal necessidadeCalagem,
         String referenciaFosforo,
         String referenciaPotassio,
-        String fonte
+        String fonte,
+
+        /** Classes do Quadro 5 do Manual (p. 16), só para informação técnica. */
+        String classificacaoAcidezPotencial,
+        String classificacaoSomaBases,
+        String classificacaoCtcTotal,
+        String classificacaoCtcEfetiva,
+        String classificacaoEnxofre,
+        /** "dolomítico" ou "calcítico" pela relação Ca:Mg (Manual, p. 46); null sem Ca e Mg. */
+        String tipoCalcario,
+        /** Dose máxima de calcário por aplicação, em t/ha (Manual, p. 46; 2 t/ha/ano para perenes, p. 223). */
+        BigDecimal doseMaximaCalcarioPorAplicacao,
+        /** Adubação do capítulo 6 do Manual para a cultura do talhão; null sem cultura ou sem tabela no Manual. */
+        Adubacao adubacao
 ) {
+    /** Linhas prontas para a tela, com a página do Manual em "fonte". */
+    public record Adubacao(List<String> plantio, List<String> cobertura, List<String> producao, List<String> observacoes, String fonte) {
+    }
 }

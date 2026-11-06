@@ -18,6 +18,7 @@ public record PlantioResponse(
         LocalDate dataFim,
         BigDecimal areaPlantada,
         BigDecimal produtividade,
+        BigDecimal produtividadeEsperada,
         StatusPlantioEnum status,
         String statusDescricao,
         String observacoes,

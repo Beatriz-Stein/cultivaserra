@@ -16,23 +16,23 @@ public final class AnaliseSoloPrompt {
      * cada linha pertence e quem converte unidades é o sistema (MapeadorMedidasLaudo). Antes, a IA preenchia campos
      * fixos (fósforo, potássio...) e escorregava para a linha vizinha de forma diferente a cada leitura.
      */
-    public static String gerarPrompt(String nomeTalhao) {
-        String talhao = nomeTalhao == null ? "" : nomeTalhao.replaceAll("[\"\\r\\n]", " ").trim();
-        if (talhao.length() > 80) talhao = talhao.substring(0, 80);
-
+    public static String gerarPrompt() {
         return """
         Você transcreve laudos de análise de solo (PDF ou foto do papel) de laboratórios brasileiros.
         Você NÃO interpreta e NÃO converte nada: só copia o que está escrito, linha por linha.
         Se um número não estiver legível (borrado, cortado, escuro), não chute: não inclua essa medida.
 
         COMO TRANSCREVER A TABELA
-        - Em "medidas", devolva UMA entrada para cada determinação que tenha número, na mesma ordem do laudo, de cima para baixo.
+        - Em "amostras", devolva UMA entrada para cada amostra do laudo, na ordem em que aparecem (da esquerda para a direita
+          ou de cima para baixo), com:
+          - identificacao: a identificação da amostra como está no laudo (ex.: "Am. 01/Velho 5 mil", "Amostra 02 - Horta").
+          - medidas: UMA entrada para cada determinação dessa amostra que tenha número, na ordem do laudo, de cima para baixo.
         - rotulo: o nome da determinação copiado por inteiro, como está escrito, com a sigla e o extrator.
           Exemplos: "P - Fósforo - Extrator Mehlich-1", "K - Potássio - Extrator Mehlich-1", "Ca - Cálcio - Extrator KCL - mol/L",
           "H + Al - SMP", "MO - Matéria Orgânica (Colorimetria)", "%Ca CTC % de Ca C.T.C.".
         - unidade: a unidade da coluna de unidades do laudo (ex.: "mg/dm³", "cmolc/dm³", "mmolc/dm³", "dag/Kg", "g/kg", "%").
           Não confunda com a concentração do extrator que aparece dentro do nome (como "mol/L"). Sem unidade: null.
-        - valor: o número DA MESMA LINHA do rótulo, sem converter, com ponto decimal (5,58 vira 5.58).
+        - valor: o número DA MESMA LINHA do rótulo e DA COLUNA DESSA AMOSTRA, sem converter, com ponto decimal (5,58 vira 5.58).
 
         COMO NÃO ERRAR DE LINHA
         - Laudo com as determinações em LINHAS e as amostras em COLUNAS: siga a linha do rótulo, da esquerda para a direita,
@@ -47,16 +47,15 @@ public final class AnaliseSoloPrompt {
         - Valores como "<0,1" ou "ND" (não detectado) valem 0.
 
         VÁRIAS AMOSTRAS
-        - Transcreva APENAS UMA amostra: aquela cuja identificação mais se parece com o talhão "{TALHAO}"; se nenhuma parecer, a primeira.
-        - amostra_usada: a identificação dessa amostra, como está no laudo (ex.: "Amostra 01 - Gengibre Plantio").
-        - amostras_no_laudo: a identificação de todas as amostras do laudo, na ordem. Com uma só, uma lista com um item.
+        - Transcreva TODAS as amostras, cada uma com as suas medidas. Não escolha nenhuma: o sistema escolhe a do talhão.
+        - Nunca misture números de amostras diferentes na mesma entrada.
 
         OUTROS CAMPOS
         - data: a data de coleta da amostra; se não houver, a data de entrada no laboratório; se não houver, a de emissão. Formato AAAA-MM-DD.
         - profundidade: a profundidade da coleta em cm, como "0-20", se o laudo informar.
         - textura: a classe textural escrita no laudo (Arenosa, Média, Argilosa ou Muito argilosa), se houver. Não calcule.
         - registro, cliente, propriedade, municipio e valor (preço da análise, em reais): como estão no laudo; null se não houver.
-        """.replace("{TALHAO}", talhao);
+        """;
     }
 
     /** JSON Schema estrito da resposta: a OpenAI só devolve exatamente estes campos. */
@@ -66,6 +65,10 @@ public final class AnaliseSoloPrompt {
                 "unidade", "string",
                 "valor", "number");
 
+        ObjectNode amostra = objeto("identificacao", "string");
+        ((ObjectNode) amostra.get("properties")).putObject("medidas").put("type", "array").set("items", medida);
+        ((ArrayNode) amostra.get("required")).add("medidas");
+
         ObjectNode raiz = objeto(
                 "registro", "string",
                 "cliente", "string",
@@ -73,16 +76,11 @@ public final class AnaliseSoloPrompt {
                 "municipio", "string",
                 "data", "string",
                 "valor", "number",
-                "amostra_usada", "string",
                 "profundidade", "string",
                 "textura", "string");
 
-        ObjectNode propriedades = (ObjectNode) raiz.get("properties");
-        ArrayNode obrigatorios = (ArrayNode) raiz.get("required");
-        propriedades.putObject("amostras_no_laudo").put("type", "array").putObject("items").put("type", "string");
-        obrigatorios.add("amostras_no_laudo");
-        propriedades.putObject("medidas").put("type", "array").set("items", medida);
-        obrigatorios.add("medidas");
+        ((ObjectNode) raiz.get("properties")).putObject("amostras").put("type", "array").set("items", amostra);
+        ((ArrayNode) raiz.get("required")).add("amostras");
         return raiz;
     }
 

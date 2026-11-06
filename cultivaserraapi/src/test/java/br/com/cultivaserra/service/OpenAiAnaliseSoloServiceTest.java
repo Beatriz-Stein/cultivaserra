@@ -21,7 +21,7 @@ class OpenAiAnaliseSoloServiceTest {
 
     @Test
     void deveExigirRespostaNoFormatoJsonSchemaEstrito() {
-        JsonNode requisicao = service.montarRequisicao("file-123", List.of("data:image/jpeg;base64,/9j/"), "Talhão do Café");
+        JsonNode requisicao = service.montarRequisicao("file-123", List.of("data:image/jpeg;base64,/9j/"));
 
         JsonNode formato = requisicao.path("text").path("format");
         assertThat(formato.path("type").asText()).isEqualTo("json_schema");
@@ -65,7 +65,7 @@ class OpenAiAnaliseSoloServiceTest {
 
     @Test
     void deveEnviarFotoComoImagemEmAltaDefinicao() {
-        JsonNode requisicao = service.montarRequisicaoComImagem("data:image/jpeg;base64,/9j/", "Horta");
+        JsonNode requisicao = service.montarRequisicaoComImagem("data:image/jpeg;base64,/9j/");
 
         JsonNode imagem = requisicao.path("input").get(0).path("content").get(1);
         assertThat(imagem.path("type").asText()).isEqualTo("input_image");
@@ -76,11 +76,11 @@ class OpenAiAnaliseSoloServiceTest {
     }
 
     @Test
-    void promptDevePedirSoTranscricaoLinhaPorLinhaECitarOTalhao() {
-        String prompt = AnaliseSoloPrompt.gerarPrompt("Talhão do \"Café\"\n");
+    void promptDevePedirSoTranscricaoLinhaPorLinhaDeTodasAsAmostras() {
+        String prompt = AnaliseSoloPrompt.gerarPrompt();
 
         assertThat(prompt)
-                .contains("Talhão do  Café")
+                .contains("Transcreva TODAS as amostras")
                 .contains("NÃO interpreta e NÃO converte")
                 .contains("DA MESMA LINHA")
                 .contains("H e H + Al")

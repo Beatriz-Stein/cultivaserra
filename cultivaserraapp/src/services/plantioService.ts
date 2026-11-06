@@ -6,6 +6,8 @@ export type PlantioPayload = {
   dataInicio: string;
   dataPrevisaoColheita?: string;
   areaPlantada?: number;
+  /** Sacas/ha (café) ou t/ha (banana). */
+  produtividadeEsperada?: number;
   observacoes?: string;
 };
 

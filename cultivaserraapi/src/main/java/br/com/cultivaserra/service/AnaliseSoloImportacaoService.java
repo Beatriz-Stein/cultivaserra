@@ -68,7 +68,7 @@ public class AnaliseSoloImportacaoService {
             throw new RegraNegocioException("O talhão informado não pertence à propriedade informada.");
         }
 
-        String json = openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo, talhao.getNome());
+        String json = openAiAnaliseSoloService.extrairJsonDoLaudo(arquivo);
         // Só aparece com o nível DEBUG ligado (tem nome do produtor): serve para investigar uma leitura errada.
         log.debug("Transcrição bruta do laudo: {}", json);
         LaudoLidoDTO dadosExtraidos = converterJson(json);
@@ -76,13 +76,14 @@ public class AnaliseSoloImportacaoService {
 
         // A IA só copiou as linhas do laudo. O sistema decide o campo de cada uma pelo nome, converte as unidades
         // e confere a leitura com os índices que o próprio laboratório calculou.
-        MapeadorMedidasLaudo.Resultado leitura = MapeadorMedidasLaudo.mapear(dadosExtraidos.medidas());
+        EscolhaAmostraLaudo.Escolha escolha = EscolhaAmostraLaudo.escolher(dadosExtraidos, talhao.getNome());
+        MapeadorMedidasLaudo.Resultado leitura = MapeadorMedidasLaudo.mapear(escolha.amostra().medidas());
         List<String> avisos = new ArrayList<>(leitura.avisos());
         CoerenciaLaudo.conferir(leitura.valores(), avisos);
 
-        AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos, leitura.valores());
+        AnaliseSolo nova = criarAnalise(talhao, dadosExtraidos, escolha.amostra().identificacao(), leitura.valores());
         avisos.addAll(LeituraLaudoValidador.revisar(nova));
-        int totalAmostras = dadosExtraidos.amostrasNoLaudo() == null ? 0 : dadosExtraidos.amostrasNoLaudo().size();
+        int totalAmostras = escolha.totalAmostras();
         if (totalAmostras > 1) {
             String amostra = nova.getReferenciaCliente() == null ? "a primeira amostra" : "a amostra \"" + nova.getReferenciaCliente() + "\"";
             avisos.add(0, "O laudo tem " + totalAmostras + " amostras e usamos " + amostra
@@ -141,7 +142,7 @@ public class AnaliseSoloImportacaoService {
         }
     }
 
-    private AnaliseSolo criarAnalise(Talhao talhao, LaudoLidoDTO dados, Map<Campo, BigDecimal> v) {
+    private AnaliseSolo criarAnalise(Talhao talhao, LaudoLidoDTO dados, String amostra, Map<Campo, BigDecimal> v) {
         return AnaliseSolo.builder()
                 .talhao(talhao)
                 .dataAnalise(dados.data())
@@ -150,7 +151,7 @@ public class AnaliseSoloImportacaoService {
                 .propriedade(dados.propriedade())
                 .municipio(dados.municipio())
                 .valor(dados.valor())
-                .referenciaCliente(dados.amostraUsada())
+                .referenciaCliente(amostra)
                 .ph(v.get(Campo.PH))
                 .fosforo(v.get(Campo.FOSFORO))
                 .potassio(v.get(Campo.POTASSIO))

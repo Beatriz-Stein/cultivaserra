@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isAxiosError } from "axios";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +24,7 @@ export function LoginPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const mensagemCadastro = (location.state as { mensagem?: string } | null)?.mensagem;
+  const sessaoExpirada = new URLSearchParams(location.search).get("sessao") === "expirada";
   const {
     register,
     handleSubmit,
@@ -35,6 +37,11 @@ export function LoginPage() {
       await login(values.email, values.senha);
       navigate("/dashboard");
     } catch (falha) {
+      // Sem resposta (servidor desligado, sem internet) não é senha errada: avisar o problema certo.
+      if (isAxiosError(falha) && !falha.response) {
+        setErro("Não foi possível conectar ao servidor. Confira sua internet e tente de novo em instantes.");
+        return;
+      }
       const mensagem = mensagemDeErro(falha, "");
       setErro(
         mensagem === "Credenciais inválidas." || !mensagem
@@ -60,6 +67,7 @@ export function LoginPage() {
 
           <div className="mt-5 grid gap-2">
             {mensagemCadastro && <Aviso tipo="sucesso">{mensagemCadastro}</Aviso>}
+            {sessaoExpirada && !erro && <Aviso tipo="erro">Sua sessão expirou. Entre de novo para continuar.</Aviso>}
             {erro && <Aviso tipo="erro">{erro}</Aviso>}
           </div>
 

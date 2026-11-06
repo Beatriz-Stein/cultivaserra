@@ -6,6 +6,7 @@ import { talhaoService } from "../services/talhaoService";
 import type { PropriedadeComTalhoes, TalhaoResumo } from "../types/domain";
 import { tiposDeLaudo } from "../utils/laudo";
 import { fotoDaPropriedade } from "../utils/propriedades";
+import { mensagemDeErro } from "../utils/plantio";
 
 type TalhaoParaExclusao = {
   propriedadeId: number;
@@ -111,9 +112,9 @@ export function PropriedadesPage() {
       const lida = await analiseSoloService.importar(propriedadeId, talhao.id, arquivo);
       // A IA pode errar: a pessoa confere os valores lidos antes de ver o resultado.
       navigate(`/analises-solo/${lida.analiseId}/editar`, { state: { conferirLeitura: true, avisos: lida.avisos ?? [] } });
-    } catch {
+    } catch (falha) {
       setMensagensErro({
-        [propriedadeId]: `Não foi possível ler o laudo do ${talhao.nome}. Envie o PDF do laboratório ou uma foto nítida do laudo.`,
+        [propriedadeId]: mensagemDeErro(falha, `Não foi possível ler o laudo do ${talhao.nome}. Envie o PDF do laboratório ou uma foto nítida do laudo.`),
       });
     } finally {
       setLoadingImportacaoPorTalhao((loading) => ({ ...loading, [talhao.id]: false }));

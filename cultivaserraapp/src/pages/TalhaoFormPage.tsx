@@ -116,8 +116,8 @@ function Sucesso({ talhao }: { talhao: Talhao }) {
     try {
       const lida = await analiseSoloService.importar(talhao.propriedadeId, talhao.id, arquivo);
       navigate(`/analises-solo/${lida.analiseId}/editar`, { state: { conferirLeitura: true, avisos: lida.avisos ?? [] } });
-    } catch {
-      setErro("Não foi possível ler o laudo. Envie o PDF ou uma foto nítida do laudo, ou digite os valores.");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha, "Não foi possível ler o laudo. Envie o PDF ou uma foto nítida do laudo, ou digite os valores."));
       setLendo(false);
     }
   }

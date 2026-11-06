@@ -71,11 +71,12 @@ export interface FertilidadeSoloResponse {
   analiseSoloId: number;
   talhaoId: number;
   dataAnalise: string;
-  somaBases: number;
-  ctcTotal: number;
-  ctcEfetiva: number;
-  saturacaoBases: number;
-  saturacaoAluminio: number;
+  /** Nulos quando o laudo não traz o necessário para a conta (ex.: sem H + Al não há CTC total nem V%). */
+  somaBases: number | null;
+  ctcTotal: number | null;
+  ctcEfetiva: number | null;
+  saturacaoBases: number | null;
+  saturacaoAluminio: number | null;
   indiceFertilidade: number;
   classificacaoPh: string;
   classificacaoMateriaOrganica: string;
@@ -97,11 +98,30 @@ export interface FertilidadeSoloResponse {
   culturaReferencia: string | null;
   baseInterpretacao: string;
   saturacaoBasesDesejada: number;
-  /** Calcário PRNT 100% em t/ha (camada de 0 a 20 cm); null para amostra de 20 a 40 cm. */
+  /** Calcário PRNT 100% em t/ha (camada de 0 a 20 cm); null para amostra de 20 a 40 cm ou quando falta o H + Al. */
   necessidadeCalagem: number | null;
   referenciaFosforo: string;
   referenciaPotassio: string;
   fonte: string;
+  /** Classes do Quadro 5 do Manual (p. 16), só informativas. */
+  classificacaoAcidezPotencial: string;
+  classificacaoSomaBases: string;
+  classificacaoCtcTotal: string;
+  classificacaoCtcEfetiva: string;
+  classificacaoEnxofre: string;
+  /** "dolomítico", "calcítico" ou "dolomítico ou calcítico", pela relação Ca:Mg; null sem Ca e Mg. */
+  tipoCalcario: string | null;
+  /** Dose máxima de calcário por aplicação, em t/ha (Manual, p. 46; 2 t/ha/ano para perenes, p. 223). */
+  doseMaximaCalcarioPorAplicacao: number;
+  /** Adubação do capítulo 6 do Manual para a cultura do talhão; null sem cultura ou sem tabela. */
+  adubacao: {
+    plantio: string[];
+    cobertura: string[];
+    /** Adubação da lavoura em produção (café e banana), pela produtividade esperada; vazia nas outras culturas. */
+    producao: string[];
+    observacoes: string[];
+    fonte: string;
+  } | null;
 }
 
 export interface Cultura {
@@ -291,6 +311,8 @@ export interface Plantio {
   dataFim?: string;
   areaPlantada?: number;
   produtividade?: number;
+  /** Quanto o produtor espera colher: sacas/ha no café, t/ha na banana. */
+  produtividadeEsperada?: number;
   status: StatusPlantio;
   statusDescricao: string;
   observacoes?: string;

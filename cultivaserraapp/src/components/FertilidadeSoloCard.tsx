@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { AnaliseSolo, FertilidadeSoloResponse } from "../types/domain";
 
@@ -6,7 +7,8 @@ type Props = {
   analise?: AnaliseSolo | null;
 };
 
-type Nivel = "bom" | "atencao" | "ruim";
+/** "sem" = o laudo não traz o valor: não é bom nem ruim, só não foi medido. */
+type Nivel = "bom" | "atencao" | "ruim" | "sem";
 
 const nf = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
@@ -14,11 +16,13 @@ const estiloNivel: Record<Nivel, { chip: string; barra: string; rotulo: string }
   bom: { chip: "bg-folha/15 text-mata", barra: "bg-folha", rotulo: "Bom" },
   atencao: { chip: "bg-amber-100 text-amber-800", barra: "bg-amber-400", rotulo: "Atenção" },
   ruim: { chip: "bg-red-100 text-red-700", barra: "bg-red-500", rotulo: "Precisa corrigir" },
+  sem: { chip: "bg-mata/10 text-mata/60", barra: "bg-mata/20", rotulo: "Sem dado" },
 };
 
 /** Traduz a classificação técnica em bom / atenção / ruim, conforme o indicador. */
 function nivelDe(indicador: "ph" | "nutriente" | "aluminio" | "saturacaoAluminio", classificacao: string): Nivel {
   const c = classificacao.toLowerCase();
+  if (c.startsWith("não informad")) return "sem";
   if (indicador === "ph") {
     if (c === "adequado") return "bom";
     if (c.startsWith("muito")) return "ruim";
@@ -84,7 +88,22 @@ function formatarData(data: string) {
   return `${dia}/${mes}/${ano}`;
 }
 
+/**
+ * Fator de profundidade "p" da fórmula do Manual (p. 45): NC = T × (V2 − V1) × p ÷ PRNT.
+ * O backend devolve a NC com PRNT 100% e p = 1; aqui ela é ajustada ao calcário e à forma de aplicação do produtor.
+ */
+const formasAplicacao = [
+  { valor: "1", rotulo: "Espalhar e misturar na terra (até 20 cm)" },
+  { valor: "0.5", rotulo: "Espalhar por cima, sem misturar (lavoura formada ou morro)" },
+  { valor: "2", rotulo: "Misturar mais fundo (até 30 cm)" },
+];
+
 export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
+  const [prnt, setPrnt] = useState("100");
+  const [fatorProfundidade, setFatorProfundidade] = useState("1");
+  const prntNumero = Number(prnt.replace(",", "."));
+  const prntValido = prntNumero >= 30 && prntNumero <= 150;
+
   const geral: Nivel =
     fertilidade.classificacaoIndiceFertilidade === "Boa fertilidade"
       ? "bom"
@@ -104,24 +123,30 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
   const nivelP = nivelDe("nutriente", fertilidade.classificacaoFosforo);
   const nivelK = nivelDe("nutriente", fertilidade.classificacaoPotassio);
   const nivelMo = nivelDe("nutriente", fertilidade.classificacaoMateriaOrganica);
-  const nivelCaMg =
-    nivelDe("nutriente", fertilidade.classificacaoCalcio) === "ruim" || nivelDe("nutriente", fertilidade.classificacaoMagnesio) === "ruim";
-
   const acoes: Array<{ titulo: string; porque: string; quando: string }> = [];
-  const calagem = fertilidade.necessidadeCalagem;
-  const precisaCalcario = calagem !== null ? calagem > 0 : nivelPh !== "bom" || nivelV === "ruim";
+  const nc = fertilidade.necessidadeCalagem;
+  // Quantidade de calcário a aplicar (QC), pela fórmula do Manual com o PRNT e a forma de aplicação escolhidos.
+  const calagem = nc !== null && prntValido ? Math.round(((nc * Number(fatorProfundidade) * 100) / prntNumero) * 100) / 100 : null;
+  const doseMaxima = fertilidade.doseMaximaCalcarioPorAplicacao;
+  // Ácido de verdade: pH muito ácido/ácido ou V% baixa. "Acima do ideal" (pH 6,6 a 7,0) não pede calcário.
+  const phAcido = fertilidade.classificacaoPh === "Muito ácido" || fertilidade.classificacaoPh === "Ácido";
+  // Sem a dose (amostra de 20 a 40 cm ou laudo sem H + Al), indica calcário só se o pH ou a V% medidos pedirem.
+  const precisaCalcario = nc !== null ? nc > 0 : phAcido || nivelV === "ruim";
   if (precisaCalcario) {
+    const parcelar = calagem !== null && calagem > doseMaxima;
     acoes.push({
       titulo: calagem ? `Aplicar calcário: ${nf.format(calagem)} t/ha` : "Aplicar calcário",
       porque: `O solo está ácido ("azedo"). O calcário corrige a acidez e ajuda a planta a aproveitar os nutrientes.${
-        calagem ? ` São cerca de ${nf.format(Math.round(calagem * 100))} g por metro quadrado (calcário PRNT 100%), espalhados e misturados na terra.` : ""
+        calagem ? ` São cerca de ${nf.format(Math.round(calagem * 100))} g por metro quadrado (calcário com PRNT ${nf.format(prntNumero)}%).` : ""
       }${
-        nivelCaMg ? " Prefira o calcário dolomítico, que também repõe cálcio e magnésio." : ""
+        parcelar ? ` Não aplique mais de ${nf.format(doseMaxima)} t/ha (${nf.format(doseMaxima * 100)} g/m²) de uma vez: divida em aplicações com pelo menos 6 meses entre elas.` : ""
+      }${
+        fertilidade.tipoCalcario ? ` Tipo de calcário indicado para este solo: ${fertilidade.tipoCalcario}.` : ""
       }`,
       quando: "De 60 a 90 dias antes de plantar.",
     });
   }
-  if (nivelAl !== "bom") {
+  if (nivelAl === "atencao" || nivelAl === "ruim") {
     acoes.push({
       titulo: "Neutralizar o alumínio",
       porque: "O alumínio em excesso queima as raízes. O calcário ajuda a neutralizar; em alguns casos o técnico indica também o gesso agrícola.",
@@ -161,7 +186,7 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
     /** Faixa boa, com os mesmos limites da classificação do backend (FertilidadeSoloService). */
     referencia: string;
   }> = [
-    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido.", referencia: "de 6,0 a 7,0" },
+    { nome: "Acidez do solo", sigla: "pH", valor: analise?.ph, unidade: "", classificacao: fertilidade.classificacaoPh, nivel: nivelPh, serve: "Mostra se o solo está ácido.", referencia: "de 6,0 a 6,5" },
     { nome: "Matéria orgânica", sigla: "MO", valor: analise?.materiaOrganica, unidade: "dag/kg", classificacao: fertilidade.classificacaoMateriaOrganica, nivel: nivelMo, serve: "Restos de plantas e esterco. Deixa o solo fofo e guarda água.", referencia: "acima de 3 dag/kg" },
     { nome: "Fósforo", sigla: "P", valor: analise?.fosforo, unidade: "mg/dm³", classificacao: fertilidade.classificacaoFosforo, nivel: nivelP, serve: "Forma raízes, flores e frutos.", referencia: fertilidade.referenciaFosforo },
     { nome: "Potássio", sigla: "K", valor: analise?.potassio, unidade: "mg/dm³", classificacao: fertilidade.classificacaoPotassio, nivel: nivelK, serve: "Dá resistência à planta e qualidade aos frutos.", referencia: fertilidade.referenciaPotassio },
@@ -170,11 +195,17 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
     { nome: "Alumínio", sigla: "Al", valor: analise?.aluminio, unidade: "cmolc/dm³", classificacao: fertilidade.classificacaoAluminio, nivel: nivelAl, serve: "É tóxico: prejudica as raízes. Quanto menos, melhor.", referencia: "abaixo de 0,3 cmolc/dm³" },
   ];
 
+  /** Valor calculado ou "—" quando o laudo não traz o necessário para a conta. */
+  const mostrar = (valor: number | null, sufixo = "") => (valor === null || valor === undefined ? "—" : `${nf.format(valor)}${sufixo}`);
+
   const tecnicos = [
-    { titulo: "Saturação por bases (V%)", valor: `${nf.format(fertilidade.saturacaoBases)}%`, explica: `Quanto do solo está ocupado por nutrientes bons. Para esta cultura, o ideal é chegar a ${nf.format(fertilidade.saturacaoBasesDesejada)}%.` },
-    { titulo: "Saturação por alumínio (m%)", valor: `${nf.format(fertilidade.saturacaoAluminio)}%`, explica: "Quanto do solo está ocupado por alumínio. Quanto menor, melhor: abaixo de 20% é baixa." },
-    { titulo: "CTC total", valor: nf.format(fertilidade.ctcTotal), explica: "Capacidade do solo de segurar nutrientes, como uma 'caixa d'água' de adubo." },
-    { titulo: "Soma de bases (SB)", valor: nf.format(fertilidade.somaBases), explica: "Total de cálcio, magnésio, potássio e sódio no solo." },
+    { titulo: "Saturação por bases (V%)", valor: mostrar(fertilidade.saturacaoBases, "%"), explica: `Quanto do solo está ocupado por nutrientes bons. Para esta cultura, o ideal é chegar a ${nf.format(fertilidade.saturacaoBasesDesejada)}%.` },
+    { titulo: "Saturação por alumínio (m%)", valor: mostrar(fertilidade.saturacaoAluminio, "%"), explica: "Quanto do solo está ocupado por alumínio. Quanto menor, melhor: abaixo de 20% é baixa." },
+    { titulo: "CTC total (T)", valor: mostrar(fertilidade.ctcTotal), explica: `Capacidade do solo de segurar nutrientes, como uma 'caixa d'água' de adubo. Classe: ${fertilidade.classificacaoCtcTotal.toLowerCase()}.` },
+    { titulo: "Soma de bases (SB)", valor: mostrar(fertilidade.somaBases), explica: `Total de cálcio, magnésio, potássio e sódio no solo. Classe: ${fertilidade.classificacaoSomaBases.toLowerCase()}.` },
+    { titulo: "CTC efetiva (t)", valor: mostrar(fertilidade.ctcEfetiva), explica: `Cargas ocupadas por bases e alumínio no pH atual do solo. Classe: ${fertilidade.classificacaoCtcEfetiva.toLowerCase()}.` },
+    { titulo: "Acidez potencial (H + Al)", valor: mostrar(analise?.hAl ?? null), explica: `Acidez que o calcário precisa neutralizar. Classe: ${fertilidade.classificacaoAcidezPotencial.toLowerCase()}.` },
+    { titulo: "Enxofre (S)", valor: mostrar(analise?.enxofre ?? null, " mg/dm³"), explica: `Classe: ${fertilidade.classificacaoEnxofre.toLowerCase()} (bom acima de 10 mg/dm³).` },
   ];
 
   return (
@@ -197,6 +228,37 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
       {/* O que fazer */}
       <section className="rounded-lg border border-mata/10 bg-white p-6 md:p-8">
         <h2 className="font-semibold text-2xl text-mata">O que fazer antes de plantar</h2>
+        {nc !== null && nc > 0 && (
+          <div className="mt-4 grid gap-3 rounded-lg bg-[#f3f2ee] p-4 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm text-mata">
+              <span className="font-semibold">PRNT do seu calcário (%)</span>
+              <input
+                inputMode="decimal"
+                value={prnt}
+                onChange={(e) => setPrnt(e.target.value)}
+                className="rounded-lg border border-mata/20 bg-white px-3 py-2"
+              />
+              <span className="text-xs text-mata/60">
+                {prntValido ? "Vem escrito no saco do calcário." : "Digite um PRNT entre 30 e 150."}
+              </span>
+            </label>
+            <label className="grid gap-1 text-sm text-mata">
+              <span className="font-semibold">Como vai aplicar</span>
+              <select
+                value={fatorProfundidade}
+                onChange={(e) => setFatorProfundidade(e.target.value)}
+                className="rounded-lg border border-mata/20 bg-white px-3 py-2"
+              >
+                {formasAplicacao.map((forma) => (
+                  <option key={forma.valor} value={forma.valor}>
+                    {forma.rotulo}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-mata/60">A dose muda com a profundidade em que o calcário fica misturado.</span>
+            </label>
+          </div>
+        )}
         {acoes.length === 0 ? (
           <div className="mt-4 flex items-center gap-3 rounded-lg bg-folha/10 p-5 text-mata">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mata text-white">✓</span>
@@ -223,6 +285,50 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
           As quantidades de calcário e adubo dependem da cultura. Confirme as doses com um técnico agrícola ou com o Incaper.
         </p>
       </section>
+
+      {/* Adubação do Manual do Incaper para a cultura do talhão */}
+      {fertilidade.adubacao && (
+        <section className="rounded-lg border border-mata/10 bg-white p-6 md:p-8">
+          <h2 className="font-semibold text-2xl text-mata">Adubação para {fertilidade.culturaReferencia}</h2>
+          <p className="mt-1 text-sm text-mata/60">Doses do Manual do Incaper para o resultado desta análise.</p>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg bg-[#f3f2ee] p-5">
+              <p className="font-semibold text-mata">No plantio</p>
+              <ul className="mt-2 grid gap-1.5 text-sm leading-6 text-mata/80">
+                {fertilidade.adubacao.plantio.map((linha) => (
+                  <li key={linha}>• {linha}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-lg bg-[#f3f2ee] p-5">
+              <p className="font-semibold text-mata">Depois (cobertura)</p>
+              <ul className="mt-2 grid gap-1.5 text-sm leading-6 text-mata/80">
+                {fertilidade.adubacao.cobertura.map((linha) => (
+                  <li key={linha}>• {linha}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          {fertilidade.adubacao.producao.length > 0 && (
+            <div className="mt-4 rounded-lg bg-[#f3f2ee] p-5">
+              <p className="font-semibold text-mata">Lavoura em produção (todo ano)</p>
+              <ul className="mt-2 grid gap-1.5 text-sm leading-6 text-mata/80">
+                {fertilidade.adubacao.producao.map((linha) => (
+                  <li key={linha}>• {linha}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {fertilidade.adubacao.observacoes.length > 0 && (
+            <ul className="mt-4 grid gap-1.5 text-sm leading-6 text-mata/70">
+              {fertilidade.adubacao.observacoes.map((linha) => (
+                <li key={linha}>• {linha}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 text-xs text-mata/55">Fonte: {fertilidade.adubacao.fonte}. Confirme as doses com um técnico agrícola.</p>
+        </section>
+      )}
 
       {/* Nutrientes */}
       <section className="rounded-lg border border-mata/10 bg-white p-6 md:p-8">

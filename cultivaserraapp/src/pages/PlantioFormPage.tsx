@@ -10,10 +10,31 @@ import { propriedadeService } from "../services/propriedadeService";
 import type { Cultura, PropriedadeComTalhoes } from "../types/domain";
 import { hojeIso, mensagemDeErro, somarDias } from "../utils/plantio";
 
-const numeroOpcional = z.preprocess((valor) => {
-  if (valor === "" || valor === null || valor === undefined) return undefined;
-  return typeof valor === "string" ? valor.replace(",", ".") : valor;
-}, z.coerce.number().positive("A área deve ser maior que zero.").optional());
+const numeroOpcional = (mensagem: string) =>
+  z.preprocess((valor) => {
+    if (valor === "" || valor === null || valor === undefined) return undefined;
+    return typeof valor === "string" ? valor.replace(",", ".") : valor;
+  }, z.coerce.number().positive(mensagem).optional());
+
+/** Culturas cuja adubação de produção, no Manual do Incaper, depende de quanto se espera colher. */
+function unidadeProdutividade(nomeCultura?: string): { unidade: string; dica: string; exemplo: string } | null {
+  const nome = (nomeCultura ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (nome.includes("cafe")) {
+    return {
+      unidade: "sacas por hectare",
+      dica: "Sacas de 60 kg de café beneficiado. Use a média das últimas colheitas.",
+      exemplo: "Ex.: 35",
+    };
+  }
+  if (nome.includes("banana")) {
+    return {
+      unidade: "toneladas por hectare por ano",
+      dica: "Peso dos cachos colhidos em um ano. Se não souber, deixe em branco.",
+      exemplo: "Ex.: 20",
+    };
+  }
+  return null;
+}
 
 const schema = z
   .object({
@@ -22,7 +43,8 @@ const schema = z
     culturaId: z.string().min(1, "Escolha a cultura."),
     dataInicio: z.string().min(1, "Informe a data do plantio."),
     dataPrevisaoColheita: z.string().optional(),
-    areaPlantada: numeroOpcional,
+    areaPlantada: numeroOpcional("A área deve ser maior que zero."),
+    produtividadeEsperada: numeroOpcional("A produtividade deve ser maior que zero."),
     observacoes: z.string().optional(),
   })
   .refine((dados) => !dados.dataPrevisaoColheita || dados.dataPrevisaoColheita >= dados.dataInicio, {
@@ -85,6 +107,7 @@ export function PlantioFormPage() {
             dataInicio: plantio.dataInicio,
             dataPrevisaoColheita: plantio.dataPrevisaoColheita ?? "",
             areaPlantada: plantio.areaPlantada,
+            produtividadeEsperada: plantio.produtividadeEsperada,
             observacoes: plantio.observacoes ?? "",
           });
           return;
@@ -117,6 +140,7 @@ export function PlantioFormPage() {
   const talhoes = propriedadeSelecionada?.talhoes ?? [];
   const talhaoSelecionado = talhoes.find((item) => String(item.id) === talhaoId);
   const culturaSelecionada = useMemo(() => culturas.find((item) => String(item.id) === culturaId), [culturas, culturaId]);
+  const produtividade = unidadeProdutividade(culturaSelecionada?.nome);
 
   // Previsão de colheita sugerida pelo ciclo da cultura, até o usuário alterar manualmente
   useEffect(() => {
@@ -131,6 +155,8 @@ export function PlantioFormPage() {
       dataInicio: valores.dataInicio,
       dataPrevisaoColheita: valores.dataPrevisaoColheita || undefined,
       areaPlantada: valores.areaPlantada,
+      // Só vale para café e banana: se a cultura mudou para outra, não envia.
+      produtividadeEsperada: produtividade ? valores.produtividadeEsperada : undefined,
       observacoes: valores.observacoes?.trim() || undefined,
     };
     try {
@@ -259,6 +285,25 @@ export function PlantioFormPage() {
             <ErroCampo mensagem={errors.areaPlantada?.message} />
             {talhaoSelecionado?.area && <p className="mt-1 text-xs text-mata/60">O talhão tem {talhaoSelecionado.area} ha.</p>}
           </div>
+
+          {produtividade && (
+            <div className="md:w-1/2">
+              <label className={rotulo} htmlFor="produtividadeEsperada">
+                Quanto você espera colher? <span className="font-normal text-mata/50">({produtividade.unidade}, opcional)</span>
+              </label>
+              <input
+                id="produtividadeEsperada"
+                inputMode="decimal"
+                placeholder={produtividade.exemplo}
+                className={campo}
+                {...register("produtividadeEsperada")}
+              />
+              <ErroCampo mensagem={errors.produtividadeEsperada?.message} />
+              <p className="mt-1 text-xs text-mata/60">
+                {produtividade.dica} Com essa informação, o resultado da análise de solo mostra a adubação da lavoura em produção.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className={rotulo} htmlFor="observacoes">

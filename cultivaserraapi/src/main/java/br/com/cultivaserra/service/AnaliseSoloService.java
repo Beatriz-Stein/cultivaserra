@@ -51,10 +51,23 @@ public class AnaliseSoloService {
                 .arquivoLaudo(request.arquivoLaudo())
                 .dataImportacao(LocalDateTime.now())
                 .build();
-        analise.setCtcTotal(arredondar(fertilidadeSoloService.calcularCtcTotal(analise)));
-        analise.setCtcEfetiva(arredondar(fertilidadeSoloService.calcularCtcEfetiva(analise)));
+        calcularCtcs(analise);
 
         return toResponse(analiseSoloRepository.save(analise));
+    }
+
+    /**
+     * CTC total só com H + Al e CTC efetiva só com alumínio (e ambas com cálcio e magnésio). Antes, o valor em branco
+     * entrava como zero e a CTC gravada ficava igual à soma de bases.
+     */
+    private void calcularCtcs(AnaliseSolo analise) {
+        boolean bases = temBases(analise);
+        analise.setCtcTotal(bases && analise.getHAl() != null ? arredondar(fertilidadeSoloService.calcularCtcTotal(analise)) : null);
+        analise.setCtcEfetiva(bases && analise.getAluminio() != null ? arredondar(fertilidadeSoloService.calcularCtcEfetiva(analise)) : null);
+    }
+
+    private static boolean temBases(AnaliseSolo analise) {
+        return analise.getCalcio() != null && analise.getMagnesio() != null;
     }
 
     /** Apaga a análise e o PDF do laudo guardado no servidor (usado ao descartar uma leitura da IA). */
@@ -109,11 +122,10 @@ public class AnaliseSoloService {
         analise.setProfundidade(request.profundidade());
         analise.setObservacoes(request.observacoes());
         analise.setArquivoLaudo(request.arquivoLaudo());
-        analise.setCtcTotal(arredondar(fertilidadeSoloService.calcularCtcTotal(analise)));
-        analise.setCtcEfetiva(arredondar(fertilidadeSoloService.calcularCtcEfetiva(analise)));
+        calcularCtcs(analise);
         // Os índices lidos do laudo deixam de valer quando o produtor corrige os números:
         // sem eles, tela inicial e sugestões recalculam a partir dos valores editados.
-        analise.setSomaBases(arredondar(fertilidadeSoloService.calcularSomaBases(analise)));
+        analise.setSomaBases(temBases(analise) ? arredondar(fertilidadeSoloService.calcularSomaBases(analise)) : null);
         analise.setSaturacaoBases(null);
         analise.setSaturacaoAluminio(null);
 

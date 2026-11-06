@@ -54,6 +54,10 @@ public class Plantio {
     @Column(precision = 12, scale = 2)
     private BigDecimal produtividade;
 
+    /** Quanto o produtor espera colher: sacas/ha no café, t/ha na banana (adubação de produção do Manual). */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal produtividadeEsperada;
+
     @Column(precision = 14, scale = 2)
     private BigDecimal custoEstimado;
 

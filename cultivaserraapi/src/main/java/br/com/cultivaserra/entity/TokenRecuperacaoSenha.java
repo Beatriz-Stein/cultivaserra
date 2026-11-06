@@ -34,7 +34,7 @@ public class TokenRecuperacaoSenha {
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    @Column(nullable = false, length = 64, unique = true, columnDefinition = "CHAR(64)")
+    @Column(nullable = false, length = 64, unique = true)
     private String tokenHash;
 
     @Column(nullable = false)

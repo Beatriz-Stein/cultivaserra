@@ -4,7 +4,7 @@ O sistema tem três partes, e cada uma fica num serviço gratuito:
 
 | Parte | Serviço | Para que serve |
 |---|---|---|
-| Banco de dados (MySQL) | [Aiven](https://aiven.io) | Guarda usuários, propriedades, análises e plantios |
+| Banco de dados (PostgreSQL) | [Neon](https://neon.tech) | Guarda usuários, propriedades, análises e plantios |
 | API (Java) | [Render](https://render.com) | Faz os cálculos e lê os laudos com a IA |
 | Telas (React) | [Vercel](https://vercel.com) | É o endereço que as pessoas abrem no celular |
 
@@ -12,19 +12,30 @@ Faça na ordem abaixo: banco → API → telas. Leva cerca de 30 minutos.
 
 ---
 
-## 1. Banco de dados no Aiven
+## 1. Banco de dados no Neon
 
-1. Entre em <https://aiven.io> e crie a conta (dá para entrar com a conta do Google ou do GitHub).
-2. Clique em **Create service** → **MySQL** → plano **Free** → escolha uma região → **Create service**.
-3. Espere o status ficar **Running** (alguns minutos).
-4. Na aba **Databases**, crie um banco com o nome exato **`cultivaserradb`**.
-   (O nome precisa ser esse: uma das migrations usa esse nome.)
-5. Na aba **Overview**, anote **Host**, **Port**, **User** e **Password**.
-6. Monte o endereço do banco assim, trocando HOST e PORT:
+O Neon oferece PostgreSQL gratuito que não expira. (O PostgreSQL gratuito do Render é apagado depois
+de 30 dias, por isso não usamos.)
+
+1. Entre em <https://neon.tech> e crie a conta (dá para entrar com a conta do Google ou do GitHub).
+2. Crie um projeto: nome **cultivaserra**, versão do PostgreSQL **16**, região **AWS US East (Ohio)**
+   ou **US West (Oregon)**, que ficam perto do Render.
+3. No painel do projeto, clique em **Connect**. Deixe **Connection pooling** **desligado**
+   e copie a *connection string*. Ela tem este formato:
 
    ```
-   jdbc:mysql://HOST:PORT/cultivaserradb?sslMode=REQUIRED&serverTimezone=UTC
+   postgresql://USUARIO:SENHA@HOST/neondb?sslmode=require&channel_binding=require
    ```
+
+4. Separe as partes e monte o endereço do banco assim, trocando HOST:
+
+   ```
+   jdbc:postgresql://HOST/neondb?sslmode=require
+   ```
+
+   Exemplo: `jdbc:postgresql://ep-cool-sun-a1b2c3.us-east-2.aws.neon.tech/neondb?sslmode=require`
+
+As tabelas e os dados iniciais são criados sozinhos pela API na primeira vez que ela sobe (Flyway).
 
 ## 2. API no Render
 
@@ -32,9 +43,9 @@ Faça na ordem abaixo: banco → API → telas. Leva cerca de 30 minutos.
 2. Clique em **New** → **Blueprint** e escolha o repositório **cultivaserra**.
    O Render lê o arquivo `render.yaml` e já configura quase tudo.
 3. Ele vai pedir quatro valores:
-   - **DB_URL**: o endereço montado no passo 1.6
-   - **DB_USERNAME**: o User do Aiven (normalmente `avnadmin`)
-   - **DB_PASSWORD**: o Password do Aiven
+   - **DB_URL**: o endereço montado no passo 1.4
+   - **DB_USERNAME**: o USUARIO da connection string do Neon (normalmente `neondb_owner`)
+   - **DB_PASSWORD**: a SENHA da connection string do Neon
    - **OPENAI_API_KEY**: uma chave **nova** da OpenAI (a antiga vazou e precisa ser revogada).
      No painel da OpenAI, defina também um limite de gasto mensal.
 4. Clique em **Apply**. A primeira publicação demora uns 10 minutos.

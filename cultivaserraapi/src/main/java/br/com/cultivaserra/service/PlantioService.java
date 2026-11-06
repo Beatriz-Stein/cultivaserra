@@ -45,6 +45,7 @@ public class PlantioService {
                 .dataInicio(request.dataInicio())
                 .dataPrevisaoColheita(previsaoColheita(request, cultura))
                 .areaPlantada(request.areaPlantada())
+                .produtividadeEsperada(request.produtividadeEsperada())
                 .observacoes(request.observacoes())
                 .status(request.dataInicio().isAfter(LocalDate.now()) ? StatusPlantioEnum.PLANEJADO : StatusPlantioEnum.EM_ANDAMENTO)
                 .build();
@@ -85,6 +86,7 @@ public class PlantioService {
         plantio.setDataInicio(request.dataInicio());
         plantio.setDataPrevisaoColheita(previsaoColheita(request, cultura));
         plantio.setAreaPlantada(request.areaPlantada());
+        plantio.setProdutividadeEsperada(request.produtividadeEsperada());
         plantio.setObservacoes(request.observacoes());
         if (!plantio.getStatus().isEncerrado()) {
             plantio.setStatus(request.dataInicio().isAfter(LocalDate.now()) ? StatusPlantioEnum.PLANEJADO : StatusPlantioEnum.EM_ANDAMENTO);
@@ -213,6 +215,7 @@ public class PlantioService {
                 plantio.getDataFim(),
                 plantio.getAreaPlantada(),
                 plantio.getProdutividade(),
+                plantio.getProdutividadeEsperada(),
                 status,
                 status.getDescricao(),
                 plantio.getObservacoes(),

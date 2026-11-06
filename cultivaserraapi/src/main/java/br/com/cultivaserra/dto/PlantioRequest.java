@@ -10,6 +10,8 @@ public record PlantioRequest(
         @NotNull(message = "Informe a data do plantio.") LocalDate dataInicio,
         LocalDate dataPrevisaoColheita,
         @Positive(message = "A área plantada deve ser maior que zero.") BigDecimal areaPlantada,
-        String observacoes
+        String observacoes,
+        /** Sacas/ha (café) ou t/ha (banana); opcional. */
+        @Positive(message = "A produtividade esperada deve ser maior que zero.") BigDecimal produtividadeEsperada
 ) {
 }

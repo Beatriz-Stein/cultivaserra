@@ -38,33 +38,47 @@ public class SugestaoPlantioService {
     private final PlantioRepository plantioRepository;
     private final FertilidadeSoloService fertilidadeSoloService;
 
-    /** Exigências de cada tipo de cultura usadas nas regras. */
+    /**
+     * Exigências de cada tipo de cultura usadas nas regras. A V desejada (sem irrigação / com irrigação) vem do capítulo
+     * 6 do Manual do Incaper (Prezotti et al., 2007): café p. 113; banana p. 133 e 135; alface p. 172; brássicas p. 184;
+     * gengibre p. 193; inhame p. 194; tomate p. 211; pimenta-do-reino p. 226; cana p. 242; feijão p. 245; mandioca
+     * p. 249; milho p. 250. Adubação verde não está no Manual (valor do CultivaSerra); "outra" usa o mínimo de 60% que
+     * o Guia (p. 44) indica para culturas anuais e perenes.
+     */
     enum Perfil {
-        CAFE(60, false, false, true),
-        MILHO(55, false, false, false),
-        FEIJAO(60, true, false, false),
-        TOMATE(70, true, true, false),
-        ALFACE(70, true, true, false),
-        BRASSICAS(70, true, true, false),
-        COBERTURA(40, false, false, false),
-        BANANA(60, false, false, true),
-        GENGIBRE(65, true, false, false),
-        INHAME(60, false, false, false),
-        AIPIM(40, false, false, false),
-        PIMENTA_DO_REINO(60, false, false, true),
-        CANA(55, false, false, true),
-        OUTRA(60, false, false, false);
+        CAFE(60, 60, false, false, true),
+        MILHO(60, 70, false, false, false),
+        FEIJAO(60, 70, true, false, false),
+        TOMATE(70, 70, true, true, false),
+        ALFACE(70, 70, true, true, false),
+        BRASSICAS(70, 70, true, true, false),
+        COBERTURA(40, 40, false, false, false),
+        BANANA(70, 80, false, false, true),
+        GENGIBRE(60, 60, true, false, false),
+        INHAME(50, 50, false, false, false),
+        AIPIM(50, 50, false, false, false),
+        PIMENTA_DO_REINO(70, 70, false, false, true),
+        CANA(60, 60, false, false, true),
+        OUTRA(60, 60, false, false, false);
 
+        /** V desejada sem irrigação. */
         final int saturacaoBasesIdeal;
+        /** V desejada com irrigação (igual à de sequeiro quando o Manual não distingue). */
+        final int saturacaoBasesIrrigado;
         final boolean sensivelAluminio;
         final boolean hortalica;
         final boolean perene;
 
-        Perfil(int saturacaoBasesIdeal, boolean sensivelAluminio, boolean hortalica, boolean perene) {
+        Perfil(int saturacaoBasesIdeal, int saturacaoBasesIrrigado, boolean sensivelAluminio, boolean hortalica, boolean perene) {
             this.saturacaoBasesIdeal = saturacaoBasesIdeal;
+            this.saturacaoBasesIrrigado = saturacaoBasesIrrigado;
             this.sensivelAluminio = sensivelAluminio;
             this.hortalica = hortalica;
             this.perene = perene;
+        }
+
+        int saturacaoBases(boolean irrigado) {
+            return irrigado ? saturacaoBasesIrrigado : saturacaoBasesIdeal;
         }
 
         static Perfil de(String nomeCultura) {
@@ -212,7 +226,7 @@ public class SugestaoPlantioService {
             AnaliseSolo analise = contexto.analise();
             BigDecimal v = contexto.saturacaoBases();
             if (v != null && perfil != Perfil.COBERTURA) {
-                int diferenca = perfil.saturacaoBasesIdeal - v.intValue();
+                int diferenca = perfil.saturacaoBases(contexto.irrigado()) - v.intValue();
                 if (diferenca > 0) {
                     pontos -= Math.min(25, diferenca / 2 + 5);
                     cuidados.add("O solo está ácido para esta cultura: aplique calcário antes de plantar.");

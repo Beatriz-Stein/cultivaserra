@@ -58,13 +58,13 @@ public class OpenAiAnaliseSoloService {
                 .build();
     }
 
-    public String extrairJsonDoLaudo(MultipartFile laudo, String nomeTalhao) {
+    public String extrairJsonDoLaudo(MultipartFile laudo) {
         String contentType = String.valueOf(laudo.getContentType());
         if (contentType.startsWith("image/")) {
             // Foto do laudo de papel: vai direto na mensagem, sem ficar guardada na OpenAI.
             try {
                 String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(laudo.getBytes());
-                return enviarRequisicao(montarRequisicaoComImagem(dataUrl, nomeTalhao));
+                return enviarRequisicao(montarRequisicaoComImagem(dataUrl));
             } catch (Exception e) {
                 throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
             }
@@ -74,7 +74,7 @@ public class OpenAiAnaliseSoloService {
         try {
             List<String> paginas = paginasComoImagem(laudo.getBytes());
             fileId = enviarArquivo(laudo);
-            return enviarRequisicao(montarRequisicao(fileId, paginas, nomeTalhao));
+            return enviarRequisicao(montarRequisicao(fileId, paginas));
         } catch (Exception e) {
             throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
         } finally {
@@ -122,8 +122,8 @@ public class OpenAiAnaliseSoloService {
      * Vai o arquivo (a IA aproveita o texto de um PDF digital) e cada página como imagem nítida: com só o
      * arquivo, um PDF escaneado (foto dentro do PDF) chegava à IA em resolução baixa e ela errava de linha.
      */
-    ObjectNode montarRequisicao(String fileId, List<String> paginas, String nomeTalhao) {
-        ObjectNode requisicao = requisicaoBase(nomeTalhao, properties.model());
+    ObjectNode montarRequisicao(String fileId, List<String> paginas) {
+        ObjectNode requisicao = requisicaoBase(properties.model());
         ArrayNode conteudo = (ArrayNode) requisicao.path("input").get(0).path("content");
         conteudo.addObject().put("type", "input_file").put("file_id", fileId);
         for (String pagina : paginas) {
@@ -165,14 +165,14 @@ public class OpenAiAnaliseSoloService {
     }
 
     /** Mesma chamada para uma foto do laudo; "high" para a IA enxergar os números pequenos da tabela. */
-    ObjectNode montarRequisicaoComImagem(String dataUrl, String nomeTalhao) {
-        ObjectNode requisicao = requisicaoBase(nomeTalhao, properties.modelImagem());
+    ObjectNode montarRequisicaoComImagem(String dataUrl) {
+        ObjectNode requisicao = requisicaoBase(properties.modelImagem());
         ((ArrayNode) requisicao.path("input").get(0).path("content"))
                 .addObject().put("type", "input_image").put("image_url", dataUrl).put("detail", "high");
         return requisicao;
     }
 
-    private ObjectNode requisicaoBase(String nomeTalhao, String modelo) {
+    private ObjectNode requisicaoBase(String modelo) {
         ObjectNode requisicao = objectMapper.createObjectNode();
         requisicao.put("model", modelo);
         if (aceitaTemperatura(modelo)) requisicao.put("temperature", 0);
@@ -180,7 +180,7 @@ public class OpenAiAnaliseSoloService {
         ObjectNode mensagem = requisicao.putArray("input").addObject();
         mensagem.put("role", "user");
         var conteudo = mensagem.putArray("content");
-        conteudo.addObject().put("type", "input_text").put("text", AnaliseSoloPrompt.gerarPrompt(nomeTalhao));
+        conteudo.addObject().put("type", "input_text").put("text", AnaliseSoloPrompt.gerarPrompt());
 
         ObjectNode formato = requisicao.putObject("text").putObject("format");
         formato.put("type", "json_schema");

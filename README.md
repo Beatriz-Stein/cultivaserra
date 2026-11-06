@@ -15,9 +15,9 @@ cultivaserraproject/
 
 ## Tecnologias
 
-- Backend: Java 21, Spring Boot, Spring Security, Spring Data JPA, Flyway, MySQL, Swagger/OpenAPI
+- Backend: Java 21, Spring Boot, Spring Security, Spring Data JPA, Flyway, PostgreSQL, Swagger/OpenAPI
 - Frontend: React, TypeScript, Vite, React Router, Axios, React Hook Form, Zod, Tailwind CSS
-- Infraestrutura: Docker Compose, MySQL 8.4, Node 20, Eclipse Temurin 21
+- Infraestrutura: Docker Compose, PostgreSQL 16, Node 20, Eclipse Temurin 21
 
 ## Como subir com Docker Compose
 
@@ -31,7 +31,7 @@ docker compose up --build
 
 ## Como rodar o backend localmente
 
-1. Suba um MySQL local ou via Docker com o banco `cultivaserradb`.
+1. Suba um PostgreSQL local ou via Docker com o banco `cultivaserradb`.
 2. Entre em `cultivaserraapi`.
 3. Execute:
 
@@ -68,7 +68,7 @@ npm run dev
 - Swagger alias: http://localhost:8080/swagger-ui.html
 - OpenAPI: http://localhost:8080/v3/api-docs
 - Frontend: http://localhost:5173
-- MySQL: localhost:3306
+- PostgreSQL: localhost:5432
 
 ## Observações
 
