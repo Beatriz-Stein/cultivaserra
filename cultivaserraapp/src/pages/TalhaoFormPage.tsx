@@ -41,6 +41,25 @@ const terrenos = [
 
 type Terreno = (typeof terrenos)[number]["valor"];
 
+/**
+ * Nomes prontos para tocar: o produtor costuma chamar a área pelo que planta nela. Seguem as culturas que o sistema
+ * conhece (as mesmas das sugestões e do Manual do Incaper). Continua dando para digitar qualquer nome.
+ */
+const nomesSugeridos = [
+  "Talhão do café",
+  "Bananal",
+  "Horta",
+  "Roça de milho",
+  "Roça de feijão",
+  "Tomate",
+  "Gengibre",
+  "Inhame",
+  "Aipim",
+  "Pimenta-do-reino",
+  "Canavial",
+  "Pasto",
+];
+
 /** Textos do dia a dia para cada tipo de irrigação cadastrado no sistema (casados pelo nome). */
 const explicacaoIrrigacao: Array<{ chave: string; titulo: string; texto: string }> = [
   { chave: "sequeiro", titulo: "Só da chuva", texto: "Não tem irrigação" },
@@ -160,8 +179,11 @@ export function TalhaoFormPage() {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  const nomeAtual = watch("nome");
   const [propriedadeDoTalhaoId, setPropriedadeDoTalhaoId] = useState<string | undefined>(propriedadeId);
   const [original, setOriginal] = useState<Talhao | null>(null);
   const [terreno, setTerreno] = useState<Terreno | undefined>();
@@ -252,6 +274,26 @@ export function TalhaoFormPage() {
           <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
             <Campo id="nome" rotulo="Nome do talhão" obrigatorio erro={errors.nome?.message}>
               <input id="nome" className={classeCampo} placeholder="Ex.: Talhão do café" {...register("nome")} />
+              <p className="mt-2 text-xs text-mata/60">O que vai ser plantado aqui? Toque em um nome ou escreva o seu.</p>
+              {/* No celular a fileira rola para o lado; no computador as opções quebram em linhas. */}
+              <div className="-mx-1 mt-1.5 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Nomes sugeridos">
+                {nomesSugeridos.map((sugestao) => {
+                  const marcado = nomeAtual?.trim() === sugestao;
+                  return (
+                    <button
+                      key={sugestao}
+                      type="button"
+                      aria-pressed={marcado}
+                      onClick={() => setValue("nome", sugestao, { shouldValidate: true, shouldDirty: true })}
+                      className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
+                        marcado ? "border-mata bg-mata text-white" : "border-mata/20 bg-white text-mata hover:border-mata/50"
+                      }`}
+                    >
+                      {sugestao}
+                    </button>
+                  );
+                })}
+              </div>
             </Campo>
             <Campo id="area" rotulo="Tamanho" opcional unidade="ha" dica="1 hectare é mais ou menos um campo de futebol." erro={errors.area?.message}>
               <input
