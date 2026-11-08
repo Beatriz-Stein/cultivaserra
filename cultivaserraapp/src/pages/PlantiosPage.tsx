@@ -66,11 +66,30 @@ function CartaoPlantio({ plantio }: { plantio: Plantio }) {
 /** Encerrado = colhido ou perdido. Não some: vira histórico do talhão. */
 const encerrado = (plantio: Plantio) => plantio.status === "COLHIDO" || plantio.status === "PERDIDO";
 
+/** Plantios agrupados por propriedade (sítio), na ordem em que aparecem; com um sítio só, sem subtítulo. */
 function Grade({ plantios }: { plantios: Plantio[] }) {
+  const porPropriedade = new Map<string, Plantio[]>();
+  for (const plantio of plantios) {
+    const lista = porPropriedade.get(plantio.propriedadeNome) ?? [];
+    lista.push(plantio);
+    porPropriedade.set(plantio.propriedadeNome, lista);
+  }
+  const grupos = [...porPropriedade.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {plantios.map((plantio) => (
-        <CartaoPlantio key={plantio.id} plantio={plantio} />
+    <div className="grid gap-6">
+      {grupos.map(([propriedade, lista]) => (
+        <div key={propriedade} className="grid gap-3">
+          {grupos.length > 1 && (
+            <p className="text-sm font-semibold text-mata/70">
+              {propriedade} <span className="font-normal text-mata/45">({lista.length})</span>
+            </p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {lista.map((plantio) => (
+              <CartaoPlantio key={plantio.id} plantio={plantio} />
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
