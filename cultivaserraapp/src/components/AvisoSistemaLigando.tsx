@@ -18,7 +18,7 @@ export function AvisoSistemaLigando() {
         <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
         <p className="text-sm leading-5">
           <strong className="block">Ligando o sistema, aguarde...</strong>
-          Depois de um tempo parado, a primeira vez pode levar até 1 minuto. Não feche a página.
+          Depois de um tempo parado, a primeira vez pode levar até 3 minutos. Não feche a página.
         </p>
       </div>
     </div>

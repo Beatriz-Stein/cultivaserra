@@ -18,3 +18,7 @@ cultivaserraapp/dist/
 # Lockfiles criados por engano fora do frontend
 /package-lock.json
 cultivaserraapi/package-lock.json
+
+# Instruções do Neon para assistentes de IA (não fazem parte do sistema)
+.agents/
+skills-lock.json
