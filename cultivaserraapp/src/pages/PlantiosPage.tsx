@@ -66,7 +66,7 @@ function CartaoPlantio({ plantio }: { plantio: Plantio }) {
 /** Encerrado = colhido ou perdido. Não some: vira histórico do talhão. */
 const encerrado = (plantio: Plantio) => plantio.status === "COLHIDO" || plantio.status === "PERDIDO";
 
-/** Plantios agrupados por propriedade (sítio), na ordem em que aparecem; com um sítio só, sem subtítulo. */
+/** Plantios agrupados por propriedade (sítio), em ordem alfabética; com um sítio só, sem subtítulo. */
 function Grade({ plantios }: { plantios: Plantio[] }) {
   const porPropriedade = new Map<string, Plantio[]>();
   for (const plantio of plantios) {
