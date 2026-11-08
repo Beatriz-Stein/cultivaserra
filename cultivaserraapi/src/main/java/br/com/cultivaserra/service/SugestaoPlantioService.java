@@ -1,6 +1,7 @@
 package br.com.cultivaserra.service;
 
 import br.com.cultivaserra.dto.SugestaoPlantioResponseDTO;
+import br.com.cultivaserra.dto.SugestaoPlantioResponseDTO.GrupoSugestao;
 import br.com.cultivaserra.dto.SugestaoPlantioResponseDTO.Sugestao;
 import br.com.cultivaserra.entity.AnaliseSolo;
 import br.com.cultivaserra.entity.Cultura;
@@ -14,8 +15,11 @@ import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,20 +115,22 @@ public class SugestaoPlantioService {
         List<AnaliseSolo> analises = analiseSoloRepository.findByTalhaoIdOrderByDataAnaliseDesc(talhaoId);
         AnaliseSolo analise = analises.isEmpty() ? null : analises.getFirst();
         List<Plantio> plantios = plantioRepository.findByTalhaoIdOrderByDataInicioDesc(talhaoId);
-        Plantio emAndamento = plantios.stream().filter(p -> !PlantioService.statusAtual(p).isEncerrado()).findFirst().orElse(null);
+        // Talhão com mais de uma cultura ao mesmo tempo (ex.: café e banana): uma lista de "o que plantar depois" para
+        // cada uma. Sem nada em andamento, a referência é o último plantio.
+        List<Plantio> emAndamento = plantios.stream()
+                .filter(p -> !PlantioService.statusAtual(p).isEncerrado())
+                .filter(distintoPorCultura())
+                .toList();
+        List<Plantio> referencias = !emAndamento.isEmpty() ? emAndamento : plantios.isEmpty() ? List.of() : List.of(plantios.getFirst());
+        BigDecimal saturacao = analise == null ? null : saturacaoBases(analise);
+        boolean irrigado = talhao.getTipoIrrigacao() != null && !normalizar(talhao.getTipoIrrigacao().getNome()).contains("sequeiro");
 
-        Contexto contexto = new Contexto(
-                talhao,
-                analise,
-                analise == null ? null : saturacaoBases(analise),
-                talhao.getTipoIrrigacao() != null && !normalizar(talhao.getTipoIrrigacao().getNome()).contains("sequeiro"),
-                plantios.isEmpty() ? null : plantios.getFirst()
-        );
-
-        List<Sugestao> sugestoes = new ArrayList<>(culturaRepository.findAll().stream()
-                .map(cultura -> avaliar(cultura, contexto))
-                .toList());
-        sugestoes.sort(Comparator.comparingInt(Sugestao::pontuacao).reversed());
+        List<GrupoSugestao> porCultura = referencias.stream()
+                .map(plantio -> new GrupoSugestao(plantio.getCultura().getNome(), !PlantioService.statusAtual(plantio).isEncerrado(),
+                        avaliarTodas(new Contexto(talhao, analise, saturacao, irrigado, plantio))))
+                .toList();
+        Contexto geral = new Contexto(talhao, analise, saturacao, irrigado, referencias.isEmpty() ? null : referencias.getFirst());
+        List<Sugestao> sugestoes = porCultura.isEmpty() ? avaliarTodas(geral) : porCultura.getFirst().sugestoes();
 
         return new SugestaoPlantioResponseDTO(
                 talhao.getId(),
@@ -134,12 +140,32 @@ public class SugestaoPlantioService {
                 talhao.getDeclividade(),
                 talhao.getTipoIrrigacao() == null ? null : talhao.getTipoIrrigacao().getNome(),
                 analise == null ? null : analise.getDataAnalise(),
-                situacaoSolo(contexto),
-                contexto.ultimoPlantio() == null ? null : contexto.ultimoPlantio().getCultura().getNome(),
-                emAndamento == null ? null : emAndamento.getCultura().getNome(),
-                preparoSolo(contexto),
-                sugestoes
+                situacaoSolo(geral),
+                plantios.isEmpty() ? null : nomes(referencias),
+                emAndamento.isEmpty() ? null : nomes(emAndamento),
+                preparoSolo(geral),
+                sugestoes,
+                porCultura
         );
+    }
+
+    private List<Sugestao> avaliarTodas(Contexto contexto) {
+        List<Sugestao> sugestoes = new ArrayList<>(culturaRepository.findAll().stream()
+                .map(cultura -> avaliar(cultura, contexto))
+                .toList());
+        sugestoes.sort(Comparator.comparingInt(Sugestao::pontuacao).reversed());
+        return sugestoes;
+    }
+
+    private static Predicate<Plantio> distintoPorCultura() {
+        Set<Long> vistas = new HashSet<>();
+        return plantio -> vistas.add(plantio.getCultura().getId());
+    }
+
+    private static String nomes(List<Plantio> plantios) {
+        List<String> lista = plantios.stream().map(p -> p.getCultura().getNome()).toList();
+        return lista.size() == 1 ? lista.getFirst()
+                : String.join(", ", lista.subList(0, lista.size() - 1)) + " e " + lista.getLast();
     }
 
     /**

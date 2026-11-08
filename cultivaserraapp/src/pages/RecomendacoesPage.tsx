@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { propriedadeService } from "../services/propriedadeService";
 import { sugestaoPlantioService } from "../services/sugestaoPlantioService";
 import { usuarioService } from "../services/usuarioService";
-import type { PropriedadeComTalhoes, SugestaoCultura, SugestaoPlantio } from "../types/domain";
+import type { GrupoSugestao, PropriedadeComTalhoes, SugestaoCultura, SugestaoPlantio } from "../types/domain";
 import { fotoDaCultura } from "../utils/culturas";
 import { formatarData, mensagemDeErro } from "../utils/plantio";
 
@@ -210,6 +210,84 @@ function MinhasCulturas({
   );
 }
 
+/**
+ * As melhores culturas de uma lista (as que a pessoa planta primeiro), com "ver outras" e as que combinam mas não
+ * foram marcadas. Repete uma vez por cultura em andamento no talhão.
+ */
+function BlocoSugestoes({
+  titulo,
+  sugestoes,
+  marcadas,
+  talhaoId,
+}: {
+  titulo: string;
+  sugestoes: SugestaoCultura[];
+  marcadas: Set<number>;
+  talhaoId: number;
+}) {
+  const [mostrarTodas, setMostrarTodas] = useState(false);
+  const filtrar = marcadas.size > 0;
+  const candidatas = filtrar ? sugestoes.filter((s) => marcadas.has(s.culturaId)) : sugestoes;
+  const melhores = candidatas.slice(0, 3);
+  const demais = candidatas.slice(3);
+  const nenhumaVaiBem = filtrar && melhores.length > 0 && melhores[0].nivel === "Não indicada agora";
+  const outrasQueCombinam = filtrar
+    ? sugestoes.filter((s) => !marcadas.has(s.culturaId) && (s.nivel === "Muito indicada" || s.nivel === "Indicada")).slice(0, 3)
+    : [];
+
+  return (
+    <>
+      <section className="grid gap-4">
+        <p className="text-sm font-semibold text-mata">{titulo}</p>
+        {nenhumaVaiBem && (
+          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Nenhuma das culturas que você marcou vai bem aqui agora. A mais próxima é <strong>{melhores[0].culturaNome}</strong>:
+            veja abaixo os cuidados para ela dar certo{outrasQueCombinam.length > 0 ? ", ou conheça outras opções mais adiante" : ""}.
+          </p>
+        )}
+        <div className="grid gap-4 lg:grid-cols-3">
+          {melhores.map((item, indice) => (
+            <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={talhaoId} destaque={indice === 0} />
+          ))}
+        </div>
+
+        {demais.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setMostrarTodas((atual) => !atual)}
+              className="self-start text-sm font-semibold text-terra hover:underline"
+            >
+              {mostrarTodas ? "Esconder" : filtrar ? `Ver as outras ${demais.length} que você planta` : `Ver outras ${demais.length} opções`}
+            </button>
+            {mostrarTodas && (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {demais.map((item, indice) => (
+                  <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 4} talhaoId={talhaoId} destaque={false} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {outrasQueCombinam.length > 0 && (
+        <section className="grid gap-4">
+          <div>
+            <p className="text-sm font-semibold text-mata">Outras que combinam</p>
+            <p className="mt-1 text-sm text-mata/60">Você não marcou estas, mas elas vão bem aqui. Se conseguir muda e tiver para quem vender, vale conhecer.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {outrasQueCombinam.map((item, indice) => (
+              <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={talhaoId} destaque={false} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function RecomendacoesPage() {
   const [parametros, setParametros] = useSearchParams();
   const [propriedades, setPropriedades] = useState<PropriedadeComTalhoes[]>([]);
@@ -217,7 +295,6 @@ export function RecomendacoesPage() {
   const [sugestao, setSugestao] = useState<SugestaoPlantio | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [mostrarTodas, setMostrarTodas] = useState(false);
   const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
   const [listaAberta, setListaAberta] = useState(true);
   const [salvandoCulturas, setSalvandoCulturas] = useState(false);
@@ -268,7 +345,6 @@ export function RecomendacoesPage() {
     }
     setCarregando(true);
     setErro(null);
-    setMostrarTodas(false);
     sugestaoPlantioService
       .sugerir(Number(talhaoSelecionado))
       .then(setSugestao)
@@ -281,13 +357,10 @@ export function RecomendacoesPage() {
   // aparecem à parte, só as bem indicadas. Sem nada marcado, a tela mostra todas, como antes.
   const todas = sugestao?.sugestoes ?? [];
   const filtrar = marcadas.size > 0;
-  const candidatas = filtrar ? todas.filter((s) => marcadas.has(s.culturaId)) : todas;
-  const melhores = candidatas.slice(0, 3);
-  const demais = candidatas.slice(3);
-  const nenhumaVaiBem = filtrar && melhores.length > 0 && melhores[0].nivel === "Não indicada agora";
-  const outrasQueCombinam = filtrar
-    ? todas.filter((s) => !marcadas.has(s.culturaId) && (s.nivel === "Muito indicada" || s.nivel === "Indicada")).slice(0, 3)
-    : [];
+  // Talhão com café e banana juntos: um bloco de "o que plantar depois" para cada cultura.
+  const grupos: GrupoSugestao[] = sugestao?.porCultura?.length
+    ? sugestao.porCultura
+    : [{ culturaAnterior: "", emAndamento: false, sugestoes: todas }];
 
   return (
     <div className="grid gap-8">
@@ -364,7 +437,8 @@ export function RecomendacoesPage() {
             <Contexto dados={sugestao} />
             {sugestao.culturaEmAndamento && (
               <p className="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900">
-                Este talhão está com <strong>{sugestao.culturaEmAndamento}</strong> em andamento. As sugestões abaixo são para o próximo plantio.
+                Este talhão está com <strong>{sugestao.culturaEmAndamento}</strong> em andamento.{" "}
+                {grupos.length > 1 ? "Abaixo, o que plantar depois de cada uma, separado." : "As sugestões abaixo são para o próximo plantio."}
               </p>
             )}
           </section>
@@ -401,59 +475,21 @@ export function RecomendacoesPage() {
             />
           </section>
 
-          <section className="grid gap-4">
-            <p className="text-sm font-semibold text-mata">
-              {filtrar ? "4. Das culturas que você planta, as melhores para este talhão" : "4. Melhores opções para este talhão"}
-            </p>
-            {nenhumaVaiBem && (
-              <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Nenhuma das culturas que você marcou vai bem neste talhão agora. A mais próxima é <strong>{melhores[0].culturaNome}</strong>:
-                veja abaixo os cuidados para ela dar certo{outrasQueCombinam.length > 0 ? ", ou conheça outras opções mais adiante" : ""}.
-              </p>
-            )}
-            <div className="grid gap-4 lg:grid-cols-3">
-              {melhores.map((item, indice) => (
-                <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={sugestao.talhaoId} destaque={indice === 0} />
-              ))}
-            </div>
-
-            {demais.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setMostrarTodas((atual) => !atual)}
-                  className="self-start text-sm font-semibold text-terra hover:underline"
-                >
-                  {mostrarTodas
-                    ? "Esconder"
-                    : filtrar
-                      ? `Ver as outras ${demais.length} que você planta`
-                      : `Ver outras ${demais.length} opções`}
-                </button>
-                {mostrarTodas && (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {demais.map((item, indice) => (
-                      <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 4} talhaoId={sugestao.talhaoId} destaque={false} />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-
-          {outrasQueCombinam.length > 0 && (
-            <section className="grid gap-4">
-              <div>
-                <p className="text-sm font-semibold text-mata">Outras que combinam com este talhão</p>
-                <p className="mt-1 text-sm text-mata/60">Você não marcou estas, mas elas vão bem aqui. Se conseguir muda e tiver para quem vender, vale conhecer.</p>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {outrasQueCombinam.map((item, indice) => (
-                  <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={sugestao.talhaoId} destaque={false} />
-                ))}
-              </div>
-            </section>
-          )}
+          {grupos.map((grupo, indice) => (
+            <BlocoSugestoes
+              key={`${sugestao.talhaoId}-${grupo.culturaAnterior}`}
+              titulo={
+                grupos.length > 1
+                  ? `${4 + indice}. O que plantar depois de: ${grupo.culturaAnterior}`
+                  : filtrar
+                    ? "4. Das culturas que você planta, as melhores para este talhão"
+                    : "4. Melhores opções para este talhão"
+              }
+              sugestoes={grupo.sugestoes}
+              marcadas={marcadas}
+              talhaoId={sugestao.talhaoId}
+            />
+          ))}
 
           <p className="text-xs text-mata/55">
             Sugestões de apoio à decisão, baseadas em regras agronômicas gerais. Para doses de adubo e escolha de variedades, consulte um técnico agrícola.

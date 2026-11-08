@@ -76,6 +76,30 @@ class SugestaoPlantioServiceTest {
     }
 
     @Test
+    void talhaoComCafeEBananaJuntosTemUmaListaParaCadaCultura() {
+        Cultura milho = cultura(2L, "Milho", "Poaceae");
+        Cultura nanica = cultura(9L, "Banana-nanica", "Musaceae");
+        Cultura prata = cultura(8L, "Banana-prata", "Musaceae");
+        when(culturaRepository.findAll()).thenReturn(List.of(milho, feijao, prata));
+        Talhao talhao = talhao(null, "Sequeiro");
+        Plantio cafeAtual = Plantio.builder().id(20L).talhao(talhao).cultura(cafe)
+                .dataInicio(LocalDate.now().minusDays(100)).status(StatusPlantioEnum.EM_ANDAMENTO).build();
+        Plantio bananaAtual = Plantio.builder().id(21L).talhao(talhao).cultura(nanica)
+                .dataInicio(LocalDate.now().minusDays(200)).status(StatusPlantioEnum.EM_ANDAMENTO).build();
+        preparar(talhao, null, List.of(cafeAtual, bananaAtual));
+
+        SugestaoPlantioResponseDTO resposta = service.sugerir(1L);
+
+        assertThat(resposta.porCultura()).extracting(SugestaoPlantioResponseDTO.GrupoSugestao::culturaAnterior)
+                .containsExactly("Café arábica", "Banana-nanica");
+        assertThat(resposta.culturaEmAndamento()).isEqualTo("Café arábica e Banana-nanica");
+        // Banana-prata é perene: não entra na rotação; o milho sobe nas duas listas por ser gramínea.
+        assertThat(resposta.porCultura()).allMatch(grupo -> grupo.sugestoes().getFirst().culturaNome().equals("Milho"));
+        assertThat(resposta.porCultura().get(1).sugestoes().stream().filter(s -> s.culturaNome().equals("Feijão")).findFirst().orElseThrow()
+                .pontosPositivos()).anyMatch(texto -> texto.contains("Banana-nanica"));
+    }
+
+    @Test
     void soloAcidoFavoreceQuemPedeMenosSaturacaoPorBasesDoManual() {
         Talhao talhao = talhao(new BigDecimal("30"), "Sequeiro");
         AnaliseSolo acido = AnaliseSolo.builder()

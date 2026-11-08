@@ -335,6 +335,12 @@ export interface SugestaoCultura {
   cuidados: string[];
 }
 
+export interface GrupoSugestao {
+  culturaAnterior: string;
+  emAndamento: boolean;
+  sugestoes: SugestaoCultura[];
+}
+
 export interface SugestaoPlantio {
   talhaoId: number;
   talhaoNome: string;
@@ -348,4 +354,6 @@ export interface SugestaoPlantio {
   culturaEmAndamento?: string;
   preparoSolo: string[];
   sugestoes: SugestaoCultura[];
+  /** Uma lista por cultura em andamento no talhão (ex.: café e banana juntos). */
+  porCultura?: GrupoSugestao[];
 }

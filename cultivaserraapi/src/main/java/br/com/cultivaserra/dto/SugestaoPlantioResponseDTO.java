@@ -16,8 +16,14 @@ public record SugestaoPlantioResponseDTO(
         String ultimaCultura,
         String culturaEmAndamento,
         List<String> preparoSolo,
-        List<Sugestao> sugestoes
+        List<Sugestao> sugestoes,
+        /** Uma lista por cultura em andamento no talhão (ex.: café e banana juntos); sem nada em andamento, o último plantio. */
+        List<GrupoSugestao> porCultura
 ) {
+
+    /** O que plantar depois de {@code culturaAnterior}, com a rotação calculada em relação a ela. */
+    public record GrupoSugestao(String culturaAnterior, boolean emAndamento, List<Sugestao> sugestoes) {
+    }
 
     public record Sugestao(
             Long culturaId,
