@@ -18,7 +18,7 @@ const telas = [
   { nome: "Início", texto: "O resumo da propriedade: o que precisa de atenção, os talhões e as próximas colheitas." },
   { nome: "Propriedades", texto: "Seus sítios e talhões. No botão ⋯ de cada talhão você envia o laudo, edita ou exclui." },
   { nome: "Plantios", texto: "Tudo o que está plantado, com quanto falta para colher e o histórico de cada lavoura." },
-  { nome: "O que plantar", texto: "Escolha um talhão e veja as culturas mais indicadas para o solo, a altitude e o que já foi plantado." },
+  { nome: "O que plantar", texto: "Escolha um talhão e veja as culturas mais indicadas para o solo e o que já foi plantado." },
   { nome: "Culturas", texto: "Informações de cada cultura: tempo até a colheita, água, adubo e efeito no solo." },
 ];
 
@@ -32,7 +32,6 @@ const glossario: Array<[string, string]> = [
   ["Alumínio", "Elemento que, em excesso, queima as raízes. Quanto menos, melhor."],
   ["Saturação por bases (V%)", "Quanto do solo está ocupado por nutrientes bons. É usada para calcular o calcário."],
   ["Rotação de culturas", "Plantar culturas diferentes em sequência no mesmo talhão, para cansar menos a terra e diminuir pragas."],
-  ["Adubação verde", "Plantas como crotalária e mucuna, plantadas para proteger e alimentar o solo, não para vender."],
   ["Sequeiro", "Lavoura sem irrigação, que depende só da chuva."],
 ];
 

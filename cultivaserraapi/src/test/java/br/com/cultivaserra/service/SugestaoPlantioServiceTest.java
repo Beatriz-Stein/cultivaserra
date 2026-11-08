@@ -45,38 +45,20 @@ class SugestaoPlantioServiceTest {
     private final Cultura cafe = cultura(1L, "Café arábica", "Rubiaceae");
     private final Cultura feijao = cultura(3L, "Feijão", "Fabaceae");
     private final Cultura tomate = cultura(4L, "Tomate", "Solanaceae");
-    private final Cultura cobertura = cultura(7L, "Adubação verde", "Diversas");
 
     @BeforeEach
     void setUp() {
         FertilidadeSoloService fertilidade = new FertilidadeSoloService(analiseSoloRepository, talhaoService, plantioRepository);
         service = new SugestaoPlantioService(talhaoService, culturaRepository, analiseSoloRepository, plantioRepository, fertilidade);
-        when(culturaRepository.findAll()).thenReturn(List.of(cafe, feijao, tomate, cobertura));
+        when(culturaRepository.findAll()).thenReturn(List.of(cafe, feijao, tomate));
     }
 
     @Test
-    void deveIndicarCafeArabicaEmAltitudeElevada() {
-        preparar(talhao("900", null, "Gotejamento"), null, List.of());
-
-        Sugestao sugestaoCafe = sugestao(service.sugerir(1L), "Café arábica");
-
-        assertThat(sugestaoCafe.pontosPositivos()).anyMatch(texto -> texto.contains("ótima para café arábica"));
-        assertThat(sugestaoCafe.nivel()).isIn("Muito indicada", "Indicada");
-    }
-
-    @Test
-    void naoDeveIndicarCafeArabicaEmBaixaAltitude() {
-        preparar(talhao("300", null, "Gotejamento"), null, List.of());
-
-        Sugestao sugestaoCafe = sugestao(service.sugerir(1L), "Café arábica");
-
-        assertThat(sugestaoCafe.cuidados()).anyMatch(texto -> texto.contains("conilon"));
-        assertThat(sugestaoCafe.pontuacao()).isLessThan(40);
-    }
-
-    @Test
-    void devePenalizarRepeticaoEValorizarRotacaoComFeijao() {
-        Talhao talhao = talhao("800", null, "Gotejamento");
+    void rotacaoEvitaMesmaCulturaEMesmaFamiliaEValorizaGraminea() {
+        Cultura milho = cultura(2L, "Milho", "Poaceae");
+        Cultura pimentao = cultura(5L, "Pimentão", "Solanaceae");
+        when(culturaRepository.findAll()).thenReturn(List.of(milho, feijao, tomate, pimentao));
+        Talhao talhao = talhao(null, "Gotejamento");
         Plantio tomateAnterior = Plantio.builder()
                 .id(9L).talhao(talhao).cultura(tomate)
                 .dataInicio(LocalDate.now().minusDays(200)).dataFim(LocalDate.now().minusDays(60))
@@ -85,66 +67,50 @@ class SugestaoPlantioServiceTest {
 
         SugestaoPlantioResponseDTO resposta = service.sugerir(1L);
 
-        assertThat(sugestao(resposta, "Tomate").cuidados()).anyMatch(texto -> texto.contains("favorece pragas"));
-        assertThat(sugestao(resposta, "Feijão").pontosPositivos()).anyMatch(texto -> texto.contains("devolve nitrogênio"));
-        assertThat(sugestao(resposta, "Feijão").pontuacao()).isGreaterThan(sugestao(resposta, "Tomate").pontuacao());
+        assertThat(resposta.situacaoSolo()).isEqualTo("Sem análise de solo");
+        assertThat(sugestao(resposta, "Tomate").cuidados()).anyMatch(texto -> texto.contains("Repetir"));
+        assertThat(sugestao(resposta, "Pimentão").cuidados()).anyMatch(texto -> texto.contains("mesma família"));
+        assertThat(sugestao(resposta, "Milho").pontosPositivos()).anyMatch(texto -> texto.contains("Embrapa"));
+        assertThat(resposta.sugestoes()).extracting(Sugestao::culturaNome).containsExactly("Milho", "Feijão", "Pimentão", "Tomate");
         assertThat(resposta.ultimaCultura()).isEqualTo("Tomate");
     }
 
     @Test
-    void deveOrientarCalagemEPriorizarCoberturaEmSoloPobreEInclinado() {
-        Talhao talhao = talhao("800", new BigDecimal("30"), "Sequeiro");
+    void soloAcidoFavoreceQuemPedeMenosSaturacaoPorBasesDoManual() {
+        Talhao talhao = talhao(new BigDecimal("30"), "Sequeiro");
         AnaliseSolo acido = AnaliseSolo.builder()
                 .id(5L).talhao(talhao).dataAnalise(LocalDate.now().minusMonths(2))
                 .ph(new BigDecimal("4.8")).calcio(new BigDecimal("1.0")).magnesio(new BigDecimal("0.3"))
-                .potassio(new BigDecimal("40")).hAl(new BigDecimal("6.0")).aluminio(new BigDecimal("1.0"))
+                .potassio(new BigDecimal("40")).hAl(new BigDecimal("6.0")).aluminio(new BigDecimal("1.2"))
                 .materiaOrganica(new BigDecimal("1.0")).fosforo(new BigDecimal("4")).build();
         preparar(talhao, acido, List.of());
 
         SugestaoPlantioResponseDTO resposta = service.sugerir(1L);
 
         assertThat(resposta.situacaoSolo()).contains("ácido");
-        assertThat(resposta.preparoSolo()).anyMatch(texto -> texto.contains("calcário"));
-        assertThat(resposta.sugestoes().getFirst().culturaNome()).isEqualTo("Adubação verde");
-        assertThat(sugestao(resposta, "Tomate").cuidados()).anyMatch(texto -> texto.contains("irrigação"));
+        assertThat(resposta.preparoSolo()).anyMatch(texto -> texto.contains("calcário"))
+                .anyMatch(texto -> texto.contains("alumínio")).anyMatch(texto -> texto.contains("matéria orgânica"));
+        // Café pede V de 60% e tomate 70% (Manual): no solo ácido o café fica à frente.
+        assertThat(sugestao(resposta, "Café arábica").pontuacao()).isGreaterThan(sugestao(resposta, "Tomate").pontuacao());
+        assertThat(sugestao(resposta, "Tomate").cuidados()).anyMatch(texto -> texto.contains("70%"));
     }
 
     @Test
-    void deveConsiderarAltitudeParaBananaEPimentaDoReino() {
-        Cultura banana = cultura(8L, "Banana-prata", "Musaceae");
-        Cultura pimenta = cultura(13L, "Pimenta-do-reino", "Piperaceae");
-        when(culturaRepository.findAll()).thenReturn(List.of(banana, pimenta));
-
-        preparar(talhao("1100", null, "Sequeiro"), null, List.of());
-        SugestaoPlantioResponseDTO serraAlta = service.sugerir(1L);
-
-        assertThat(sugestao(serraAlta, "Banana-prata").cuidados()).anyMatch(texto -> texto.contains("geada"));
-        assertThat(sugestao(serraAlta, "Pimenta-do-reino").cuidados()).anyMatch(texto -> texto.contains("precisa de calor"));
-
-        preparar(talhao("300", null, "Sequeiro"), null, List.of());
-        SugestaoPlantioResponseDTO baixada = service.sugerir(1L);
-
-        assertThat(sugestao(baixada, "Banana-prata").pontuacao()).isGreaterThan(sugestao(serraAlta, "Banana-prata").pontuacao());
-        assertThat(sugestao(baixada, "Pimenta-do-reino").pontosPositivos()).anyMatch(texto -> texto.contains("calor"));
-    }
-
-    @Test
-    void deveEvitarRepetirBananaDeOutraVariedadeNoMesmoTalhao() {
+    void perenesNaoEntramNaRotacaoENaoUsamRegrasSemReferencia() {
         Cultura prata = cultura(8L, "Banana-prata", "Musaceae");
         Cultura nanica = cultura(9L, "Banana-nanica", "Musaceae");
-        Cultura gengibre = cultura(12L, "Gengibre", "Zingiberaceae");
-        when(culturaRepository.findAll()).thenReturn(List.of(nanica, gengibre));
-        Talhao talhao = talhao("600", null, "Sequeiro");
+        when(culturaRepository.findAll()).thenReturn(List.of(nanica));
+        Talhao talhao = talhao(new BigDecimal("40"), "Sequeiro");
         Plantio prataAnterior = Plantio.builder()
                 .id(9L).talhao(talhao).cultura(prata)
                 .dataInicio(LocalDate.now().minusDays(500)).dataFim(LocalDate.now().minusDays(30))
                 .status(StatusPlantioEnum.COLHIDO).build();
         preparar(talhao, null, List.of(prataAnterior));
 
-        SugestaoPlantioResponseDTO resposta = service.sugerir(1L);
+        Sugestao nanicaSugerida = sugestao(service.sugerir(1L), "Banana-nanica");
 
-        assertThat(sugestao(resposta, "Banana-nanica").cuidados()).anyMatch(texto -> texto.contains("mesma família"));
-        assertThat(sugestao(resposta, "Gengibre").pontosPositivos()).anyMatch(texto -> texto.contains("região serrana"));
+        assertThat(nanicaSugerida.cuidados()).noneMatch(texto -> texto.contains("família") || texto.contains("inclinado"));
+        assertThat(nanicaSugerida.pontosPositivos()).isEmpty();
     }
 
     private void preparar(Talhao talhao, AnaliseSolo analise, List<Plantio> plantios) {
@@ -153,14 +119,14 @@ class SugestaoPlantioServiceTest {
         when(plantioRepository.findByTalhaoIdOrderByDataInicioDesc(1L)).thenReturn(plantios);
     }
 
-    private Talhao talhao(String altitude, BigDecimal declividade, String irrigacao) {
+    private Talhao talhao(BigDecimal declividade, String irrigacao) {
         Propriedade propriedade = Propriedade.builder()
                 .id(10L).nome("Sítio Boa Vista")
                 .municipio(Municipio.builder().id(3L).nome("Venda Nova do Imigrante").build())
                 .build();
         return Talhao.builder()
                 .id(1L).nome("Talhão 1").propriedade(propriedade)
-                .altitude(new BigDecimal(altitude)).declividade(declividade)
+                .declividade(declividade)
                 .tipoIrrigacao(TipoIrrigacao.builder().id(1L).nome(irrigacao).build())
                 .build();
     }

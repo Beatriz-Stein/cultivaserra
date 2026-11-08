@@ -61,7 +61,6 @@ const nomesSugeridos = [
   "Canavial",
   "Pasto",
   "Pomar",
-  "Adubação verde",
 ];
 
 const OUTRO_NOME = "__outro__";

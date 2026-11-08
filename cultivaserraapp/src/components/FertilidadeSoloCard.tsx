@@ -413,7 +413,7 @@ export function FertilidadeSoloCard({ fertilidade, analise }: Props) {
         <div>
           <p className="text-xs font-semibold text-white/60">Próximo passo</p>
           <p className="mt-1 font-semibold text-2xl">Descubra o que plantar neste talhão</p>
-          <p className="mt-1 text-sm text-white/75">Com base neste resultado, na altitude e no que já foi plantado.</p>
+          <p className="mt-1 text-sm text-white/75">Com base neste resultado e no que já foi plantado.</p>
         </div>
         <span className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-mata transition group-hover:translate-x-1">Ver sugestões →</span>
       </Link>

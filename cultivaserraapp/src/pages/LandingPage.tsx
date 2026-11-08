@@ -34,7 +34,7 @@ const passos: Array<{ icone: IconName; titulo: string; texto: string }> = [
 const recursos: Array<{ icone: IconName; titulo: string; texto: string }> = [
   { icone: "solo", titulo: "Resultado do solo sem complicação", texto: "Cada número do laudo vem explicado em palavras simples: o que está bom e o que precisa corrigir." },
   { icone: "aviso", titulo: "Avisos do que fazer", texto: "A tela inicial mostra o que precisa de atenção em cada talhão, como calagem ou colheita atrasada." },
-  { icone: "sugestao", titulo: "Sugestão do que plantar", texto: "Com base no solo, na altitude e no que já foi plantado, o sistema indica as culturas mais adequadas e explica o porquê." },
+  { icone: "sugestao", titulo: "Sugestão do que plantar", texto: "Com base no solo e no que já foi plantado, o sistema indica as culturas mais adequadas e explica o porquê." },
   { icone: "plantio", titulo: "Histórico de cada área", texto: "Tudo o que foi plantado fica registrado, para planejar a rotação e cuidar melhor da terra." },
 ];
 
@@ -59,7 +59,7 @@ const slidesAbertura: Slide[] = [
     alt: "Canteiros de couve e repolho vistos de cima",
     etiqueta: "O que plantar",
     titulo: "Saiba o que plantar e quando agir",
-    texto: "Sugestões de cultivo pelo solo, pela altitude e pelo histórico da área, e avisos de calagem e colheita na tela inicial.",
+    texto: "Sugestões de cultivo pelo solo e pelo histórico da área, e avisos de calagem e colheita na tela inicial.",
   },
 ];
 

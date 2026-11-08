@@ -110,12 +110,11 @@ function Contexto({ dados }: { dados: SugestaoPlantio }) {
   const semAnalise = dados.situacaoSolo.toLowerCase().includes("sem análise");
   const itens = [
     { rotulo: "Município", valor: dados.municipioNome ?? "—" },
-    { rotulo: "Altitude", valor: dados.altitude ? `${Math.round(dados.altitude)} m` : "Não informada" },
     { rotulo: "Irrigação", valor: dados.irrigacao ?? "Não informada" },
     { rotulo: "Plantado antes", valor: dados.ultimaCultura ?? "Nada registrado" },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <div className={`col-span-2 rounded-lg border p-4 lg:col-span-1 ${semAnalise ? "border-mata/10 bg-white" : soloAcido ? "border-amber-200 bg-amber-50" : "border-folha/30 bg-[#f1f6ea]"}`}>
         <p className="text-xs font-semibold text-mata/50">Solo</p>
         <p className={`mt-1 font-semibold ${soloAcido ? "text-amber-800" : "text-mata"}`}>{dados.situacaoSolo}</p>
@@ -295,7 +294,7 @@ export function RecomendacoesPage() {
       <div>
         <h1 className="text-xl font-semibold text-mata md:text-2xl">O que plantar?</h1>
         <p className="mt-2 max-w-2xl text-mata/70">
-          Escolha um talhão. O sistema compara o solo, a altitude, a água e o que já foi plantado ali para indicar as culturas mais adequadas.
+          Escolha um talhão. O sistema compara a acidez do solo com o que cada cultura pede e o que já foi plantado ali para indicar as culturas mais adequadas.
         </p>
       </div>
 

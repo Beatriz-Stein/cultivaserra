@@ -92,7 +92,7 @@ final class AdubacaoManual {
             case BANANA -> irrigado ? bananaIrrigada(classeP, classeK) : bananaSequeiro(classeP, classeK);
             // Cana: a tabela do Manual (p. 242) tem três números por célula sob o título "P₂O₅-K₂O", sem dizer o que é o
             // primeiro; não usamos até conferir. Adubação verde e outras culturas não têm tabela no Manual.
-            case CANA, COBERTURA, OUTRA -> null;
+            case CANA, OUTRA -> null;
         };
     }
 

@@ -6,7 +6,6 @@ import br.com.cultivaserra.entity.AnaliseSolo;
 import br.com.cultivaserra.entity.Cultura;
 import br.com.cultivaserra.entity.Plantio;
 import br.com.cultivaserra.entity.Talhao;
-import br.com.cultivaserra.enums.RiscoDeErosaoEnum;
 import br.com.cultivaserra.repository.AnaliseSoloRepository;
 import br.com.cultivaserra.repository.CulturaRepository;
 import br.com.cultivaserra.repository.PlantioRepository;
@@ -30,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class SugestaoPlantioService {
 
     private static final int PONTUACAO_BASE = 60;
-    private static final BigDecimal DECLIVIDADE_ALTA = new BigDecimal("20");
 
     private final TalhaoService talhaoService;
     private final CulturaRepository culturaRepository;
@@ -42,7 +40,7 @@ public class SugestaoPlantioService {
      * Exigências de cada tipo de cultura usadas nas regras. A V desejada (sem irrigação / com irrigação) vem do capítulo
      * 6 do Manual do Incaper (Prezotti et al., 2007): café p. 113; banana p. 133 e 135; alface p. 172; brássicas p. 184;
      * gengibre p. 193; inhame p. 194; tomate p. 211; pimenta-do-reino p. 226; cana p. 242; feijão p. 245; mandioca
-     * p. 249; milho p. 250. Adubação verde não está no Manual (valor do CultivaSerra); "outra" usa o mínimo de 60% que
+     * p. 249; milho p. 250. "Outra" usa o mínimo de 60% que
      * o Guia (p. 44) indica para culturas anuais e perenes.
      */
     enum Perfil {
@@ -52,7 +50,6 @@ public class SugestaoPlantioService {
         TOMATE(70, 70, true, true, false),
         ALFACE(70, 70, true, true, false),
         BRASSICAS(70, 70, true, true, false),
-        COBERTURA(40, 40, false, false, false),
         BANANA(70, 80, false, false, true),
         GENGIBRE(60, 60, true, false, false),
         INHAME(50, 50, false, false, false),
@@ -89,7 +86,6 @@ public class SugestaoPlantioService {
             if (nome.contains("tomate")) return TOMATE;
             if (nome.contains("alface")) return ALFACE;
             if (nome.contains("brassica") || nome.contains("repolho") || nome.contains("couve")) return BRASSICAS;
-            if (nome.contains("cobertura") || nome.contains("adubacao verde")) return COBERTURA;
             if (nome.contains("banana")) return BANANA;
             if (nome.contains("gengibre")) return GENGIBRE;
             if (nome.contains("inhame") || nome.contains("taro")) return INHAME;
@@ -98,18 +94,12 @@ public class SugestaoPlantioService {
             if (nome.contains("cana")) return CANA;
             return OUTRA;
         }
-
-        boolean anual() {
-            return !perene && this != COBERTURA;
-        }
     }
 
     private record Contexto(
             Talhao talhao,
             AnaliseSolo analise,
             BigDecimal saturacaoBases,
-            BigDecimal altitude,
-            boolean terrenoInclinado,
             boolean irrigado,
             Plantio ultimoPlantio
     ) {
@@ -127,9 +117,6 @@ public class SugestaoPlantioService {
                 talhao,
                 analise,
                 analise == null ? null : saturacaoBases(analise),
-                altitude(talhao),
-                (talhao.getDeclividade() != null && talhao.getDeclividade().compareTo(DECLIVIDADE_ALTA) > 0)
-                        || talhao.getRiscoErosao() == RiscoDeErosaoEnum.ALTO,
                 talhao.getTipoIrrigacao() != null && !normalizar(talhao.getTipoIrrigacao().getNome()).contains("sequeiro"),
                 plantios.isEmpty() ? null : plantios.getFirst()
         );
@@ -144,7 +131,6 @@ public class SugestaoPlantioService {
                 talhao.getNome(),
                 talhao.getPropriedade().getNome(),
                 talhao.getPropriedade().getMunicipio() == null ? null : talhao.getPropriedade().getMunicipio().getNome(),
-                contexto.altitude(),
                 talhao.getDeclividade(),
                 talhao.getTipoIrrigacao() == null ? null : talhao.getTipoIrrigacao().getNome(),
                 analise == null ? null : analise.getDataAnalise(),
@@ -156,147 +142,69 @@ public class SugestaoPlantioService {
         );
     }
 
+    /**
+     * Só entra na comparação o que tem fonte: a V desejada de cada cultura (Manual do Incaper, cap. 6) e a rotação
+     * (ver {@link #rotacao}). As regras de declividade, alumínio, matéria orgânica e irrigação foram retiradas por não
+     * terem referência; a nota só serve para ordenar as culturas.
+     */
     Sugestao avaliar(Cultura cultura, Contexto contexto) {
         Perfil perfil = Perfil.de(cultura.getNome());
         List<String> positivos = new ArrayList<>();
         List<String> cuidados = new ArrayList<>();
         int pontos = PONTUACAO_BASE;
 
-        // Altitude e clima
-        BigDecimal altitude = contexto.altitude();
-        if (altitude != null) {
-            int metros = altitude.intValue();
-            if (perfil == Perfil.CAFE) {
-                if (metros >= 700) {
-                    pontos += 20;
-                    positivos.add("A altitude (" + metros + " m) é ótima para café arábica.");
-                } else if (metros >= 500) {
-                    pontos += 5;
-                    positivos.add("A altitude (" + metros + " m) é aceitável para café arábica.");
-                } else {
-                    pontos -= 30;
-                    cuidados.add("Em " + metros + " m de altitude o café arábica sofre com o calor. O conilon se adapta melhor.");
-                }
-            } else if ((perfil == Perfil.ALFACE || perfil == Perfil.BRASSICAS) && metros >= 600) {
-                pontos += 10;
-                positivos.add("O clima ameno da altitude favorece esta hortaliça.");
-            } else if (perfil == Perfil.BANANA) {
-                if (metros >= 1000) {
-                    pontos -= 20;
-                    cuidados.add("Acima de 1000 m o frio atrasa o cacho e a geada pode queimar as folhas da bananeira.");
-                } else if (metros <= 700) {
-                    pontos += 10;
-                    positivos.add("O clima mais quente desta altitude (" + metros + " m) favorece a banana.");
-                }
-            } else if (perfil == Perfil.PIMENTA_DO_REINO) {
-                if (metros >= 700) {
-                    pontos -= 25;
-                    cuidados.add("A pimenta-do-reino precisa de calor: em " + metros + " m ela cresce pouco e produz menos.");
-                } else if (metros <= 400) {
-                    pontos += 10;
-                    positivos.add("A altitude baixa (" + metros + " m) tem o calor de que a pimenta-do-reino precisa.");
-                }
-            } else if ((perfil == Perfil.GENGIBRE || perfil == Perfil.INHAME) && metros >= 200 && metros <= 900) {
-                pontos += 10;
-                positivos.add("Cultura tradicional da região serrana nesta faixa de altitude.");
-            } else if ((perfil == Perfil.CANA || perfil == Perfil.AIPIM) && metros >= 1000) {
-                pontos -= 10;
-                cuidados.add("Em " + metros + " m o frio deixa o desenvolvimento mais lento.");
-            }
-        }
-
-        // Terreno inclinado e erosão
-        if (contexto.terrenoInclinado()) {
-            if (perfil == Perfil.COBERTURA) {
-                pontos += 15;
-                positivos.add("Protege o solo da encosta contra a erosão.");
-            } else if (perfil.perene) {
-                pontos += 5;
-                positivos.add("Por ser perene, mantém o solo coberto na encosta.");
-            } else if (perfil.anual()) {
-                pontos -= 15;
-                cuidados.add("O terreno é inclinado: plante em nível e mantenha palhada para evitar erosão.");
-            }
-        }
-
-        // Fertilidade do solo
-        if (contexto.analise() == null) {
-            cuidados.add("Sem análise de solo, esta sugestão é menos precisa.");
+        BigDecimal v = contexto.saturacaoBases();
+        if (v == null) {
+            cuidados.add("Sem análise de solo, não dá para comparar as culturas.");
         } else {
-            AnaliseSolo analise = contexto.analise();
-            BigDecimal v = contexto.saturacaoBases();
-            if (v != null && perfil != Perfil.COBERTURA) {
-                int diferenca = perfil.saturacaoBases(contexto.irrigado()) - v.intValue();
-                if (diferenca > 0) {
-                    pontos -= Math.min(25, diferenca / 2 + 5);
-                    cuidados.add("O solo está ácido para esta cultura: aplique calcário antes de plantar.");
-                } else {
-                    pontos += 10;
-                    positivos.add("A acidez do solo já está boa para esta cultura.");
-                }
-            }
-            if (perfil.sensivelAluminio && maiorQue(analise.getAluminio(), "0.5")) {
-                pontos -= 10;
-                cuidados.add("Esta cultura é sensível ao alumínio, que está alto no solo.");
-            }
-            boolean materiaOrganicaBaixa = menorQue(analise.getMateriaOrganica(), "1.5");
-            if (materiaOrganicaBaixa && (perfil == Perfil.GENGIBRE || perfil == Perfil.INHAME)) {
-                pontos -= 10;
-                cuidados.add("Precisa de solo rico em matéria orgânica: use esterco ou composto antes de plantar.");
-            }
-            if (perfil == Perfil.AIPIM && contexto.saturacaoBases() != null && contexto.saturacaoBases().intValue() < 50) {
-                pontos += 5;
-                positivos.add("O aipim tolera bem solo ácido.");
-            }
-            if (materiaOrganicaBaixa && perfil.hortalica) {
-                pontos -= 10;
-                cuidados.add("Hortaliças precisam de solo rico em matéria orgânica: use esterco ou composto.");
-            }
-            if (materiaOrganicaBaixa && perfil == Perfil.COBERTURA) {
-                pontos += 20;
-                positivos.add("Vai recuperar a matéria orgânica, que está baixa no solo.");
-            }
-        }
-
-        // Água
-        if (perfil.hortalica) {
-            if (contexto.irrigado()) {
-                pontos += 5;
-                positivos.add("O talhão tem irrigação, essencial para hortaliças.");
+            int desejada = perfil.saturacaoBases(contexto.irrigado());
+            int diferenca = desejada - v.intValue();
+            if (diferenca > 0) {
+                pontos -= diferenca / 2 + 5;
+                cuidados.add("O solo está ácido para esta cultura: ela pede saturação por bases de " + desejada
+                        + "% e o solo tem " + v.intValue() + "%. Aplique calcário antes de plantar.");
             } else {
-                pontos -= 10;
-                cuidados.add("Precisa de irrigação frequente; sem ela, dependa das chuvas.");
-            }
-        }
-
-        // Rotação de culturas
-        Plantio ultimo = contexto.ultimoPlantio();
-        if (ultimo != null && perfil != Perfil.CAFE) {
-            Cultura anterior = ultimo.getCultura();
-            String familiaAnterior = normalizar(anterior.getFamiliaBotanica());
-            String familiaAtual = normalizar(cultura.getFamiliaBotanica());
-            if (anterior.getId().equals(cultura.getId())) {
-                pontos -= 25;
-                cuidados.add("Repetir " + cultura.getNome() + " no mesmo talhão favorece pragas e doenças.");
-            } else if (!familiaAtual.isBlank() && familiaAtual.equals(familiaAnterior) && !familiaAtual.equals("diversas")) {
-                pontos -= 15;
-                cuidados.add("É da mesma família de " + anterior.getNome() + ", plantada antes: pragas podem se repetir.");
-            } else if ((perfil == Perfil.FEIJAO || perfil == Perfil.COBERTURA) && Perfil.de(anterior.getNome()) != Perfil.FEIJAO) {
-                pontos += 15;
-                positivos.add("Boa rotação depois de " + anterior.getNome() + ": devolve nitrogênio e descansa o solo.");
-            } else if (perfil == Perfil.MILHO && Perfil.de(anterior.getNome()) == Perfil.FEIJAO) {
                 pontos += 10;
-                positivos.add("O milho aproveita o nitrogênio deixado pelo feijão.");
-            } else {
-                pontos += 5;
-                positivos.add("Faz rotação com " + anterior.getNome() + ", plantada antes.");
+                positivos.add("A acidez do solo já está boa para esta cultura (ela pede saturação por bases de " + desejada + "%).");
             }
         }
+
+        pontos += rotacao(cultura, perfil, contexto.ultimoPlantio(), positivos, cuidados);
 
         int pontuacao = Math.max(0, Math.min(100, pontos));
         return new Sugestao(cultura.getId(), cultura.getNome(), cultura.getCicloDias(), pontuacao, nivel(pontuacao), positivos, cuidados);
     }
 
+    /**
+     * Rotação com o que foi plantado antes no talhão (só para culturas anuais; nas perenes não há rotação a cada safra).
+     * Fontes: evitar a sucessão com a mesma cultura (Chaveiro et al., 2022, Research, Society and Development 11(9),
+     * p. 7); o princípio básico é escolher famílias botânicas distintas e incluir gramíneas, como o milho, na rotação
+     * com hortaliças (Lourenço Jr., Lopes e Reis, 2016, Embrapa Hortaliças, Circular Técnica 152, p. 7).
+     */
+    private static int rotacao(Cultura cultura, Perfil perfil, Plantio ultimo, List<String> positivos, List<String> cuidados) {
+        if (ultimo == null || perfil.perene) return 0;
+        Cultura anterior = ultimo.getCultura();
+        String familiaAnterior = normalizar(anterior.getFamiliaBotanica());
+        String familiaAtual = normalizar(cultura.getFamiliaBotanica());
+        if (anterior.getId().equals(cultura.getId())) {
+            cuidados.add("Repetir " + cultura.getNome() + " no mesmo talhão favorece doenças do solo: prefira outra cultura.");
+            return -25;
+        }
+        if (familiaAtual.isBlank() || familiaAnterior.isBlank()) return 0;
+        if (familiaAtual.equals(familiaAnterior)) {
+            cuidados.add("É da mesma família de " + anterior.getNome() + ", plantada antes: as doenças do solo podem se repetir.");
+            return -15;
+        }
+        if (familiaAtual.equals("poaceae")) {
+            positivos.add("Depois de " + anterior.getNome() + ", uma gramínea como o milho é recomendada pela Embrapa para reduzir doenças do solo.");
+            return 10;
+        }
+        positivos.add("É de família diferente de " + anterior.getNome() + ", plantada antes: boa rotação.");
+        return 5;
+    }
+
+    /** Classes do Manual do Incaper: V baixa abaixo de 50%, pH muito ácido abaixo de 5,0 (Quadro 1, p. 15), alumínio
+     *  alto acima de 1,0 cmolc/dm³ e matéria orgânica baixa abaixo de 1,5 dag/kg (mesmas faixas da tela de análise). */
     private List<String> preparoSolo(Contexto contexto) {
         List<String> passos = new ArrayList<>();
         AnaliseSolo analise = contexto.analise();
@@ -304,17 +212,11 @@ public class SugestaoPlantioService {
             passos.add("Faça uma análise de solo: com ela as sugestões ficam muito mais precisas.");
             return passos;
         }
-        if (menorQue(contexto.saturacaoBases(), "50") || menorQue(analise.getPh(), "5.5")) {
+        if (soloAcido(contexto)) {
             passos.add("Aplique calcário de 60 a 90 dias antes do plantio para corrigir a acidez.");
         }
-        if (maiorQue(analise.getAluminio(), "0.5")) {
-            passos.add("O alumínio está alto: o calcário (e, se indicado, o gesso) ajuda a neutralizá-lo.");
-        }
-        if (menorQue(analise.getFosforo(), "8")) {
-            passos.add("Fósforo baixo: inclua adubo com fósforo no plantio.");
-        }
-        if (menorQue(analise.getPotassio(), "60")) {
-            passos.add("Potássio baixo: inclua adubo com potássio.");
+        if (maiorQue(analise.getAluminio(), "1.0")) {
+            passos.add("O alumínio está alto: o calcário ajuda a neutralizá-lo.");
         }
         if (menorQue(analise.getMateriaOrganica(), "1.5")) {
             passos.add("Pouca matéria orgânica: use esterco, composto ou deixe a palhada no solo.");
@@ -324,8 +226,11 @@ public class SugestaoPlantioService {
 
     private String situacaoSolo(Contexto contexto) {
         if (contexto.analise() == null) return "Sem análise de solo";
-        boolean acido = menorQue(contexto.saturacaoBases(), "50") || menorQue(contexto.analise().getPh(), "5.5");
-        return acido ? "Solo ácido: precisa de correção" : "Solo em boas condições";
+        return soloAcido(contexto) ? "Solo ácido: precisa de correção" : "Solo em boas condições";
+    }
+
+    private static boolean soloAcido(Contexto contexto) {
+        return menorQue(contexto.saturacaoBases(), "50") || menorQue(contexto.analise().getPh(), "5.0");
     }
 
     private String nivel(int pontuacao) {
@@ -341,12 +246,6 @@ public class SugestaoPlantioService {
         BigDecimal ctc = fertilidadeSoloService.calcularCtcTotal(analise);
         if (ctc.signum() == 0) return null;
         return fertilidadeSoloService.calcularSomaBases(analise).multiply(BigDecimal.valueOf(100)).divide(ctc, 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal altitude(Talhao talhao) {
-        if (talhao.getAltitude() != null) return talhao.getAltitude();
-        if (talhao.getPropriedade().getAltitude() != null) return talhao.getPropriedade().getAltitude();
-        return talhao.getPropriedade().getMunicipio() == null ? null : talhao.getPropriedade().getMunicipio().getAltitudeMedia();
     }
 
     private static boolean menorQue(BigDecimal valor, String limite) {

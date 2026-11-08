@@ -340,7 +340,6 @@ export interface SugestaoPlantio {
   talhaoNome: string;
   propriedadeNome: string;
   municipioNome?: string;
-  altitude?: number;
   declividade?: number;
   irrigacao?: string;
   dataAnalise?: string;

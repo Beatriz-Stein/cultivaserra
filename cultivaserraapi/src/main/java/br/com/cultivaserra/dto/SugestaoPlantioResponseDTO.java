@@ -9,7 +9,6 @@ public record SugestaoPlantioResponseDTO(
         String talhaoNome,
         String propriedadeNome,
         String municipioNome,
-        BigDecimal altitude,
         BigDecimal declividade,
         String irrigacao,
         LocalDate dataAnalise,

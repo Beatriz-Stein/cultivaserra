@@ -32,7 +32,7 @@ const slides: Slide[] = [
     alt: "Mãos colhendo alfaces na horta",
     etiqueta: "O que plantar",
     titulo: "Descubra o que plantar em seguida",
-    texto: "Sugestões de cultivo com base no solo, na altitude e no que já foi plantado, sempre com a explicação.",
+    texto: "Sugestões de cultivo com base no solo e no que já foi plantado, sempre com a explicação.",
   },
 ];
 
