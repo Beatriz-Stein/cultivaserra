@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { propriedadeService } from "../services/propriedadeService";
 import { sugestaoPlantioService } from "../services/sugestaoPlantioService";
+import { usuarioService } from "../services/usuarioService";
 import type { PropriedadeComTalhoes, SugestaoCultura, SugestaoPlantio } from "../types/domain";
 import { fotoDaCultura } from "../utils/culturas";
 import { formatarData, mensagemDeErro } from "../utils/plantio";
@@ -130,6 +131,86 @@ function Contexto({ dados }: { dados: SugestaoPlantio }) {
   );
 }
 
+/**
+ * "O que você planta ou consegue plantar?": a pessoa marca as culturas que tem como plantar (muda, mercado, costume).
+ * A escolha fica salva na conta e vale para todos os talhões. Com a lista marcada, ela fica recolhida numa linha.
+ */
+function MinhasCulturas({
+  culturas,
+  marcadas,
+  aberta,
+  salvando,
+  onAlternar,
+  onAbrir,
+  onFechar,
+}: {
+  culturas: SugestaoCultura[];
+  marcadas: Set<number>;
+  aberta: boolean;
+  salvando: boolean;
+  onAlternar: (culturaId: number) => void;
+  onAbrir: () => void;
+  onFechar: () => void;
+}) {
+  const ordenadas = [...culturas].sort((a, b) => a.culturaNome.localeCompare(b.culturaNome, "pt-BR"));
+  const nomesMarcados = ordenadas.filter((c) => marcadas.has(c.culturaId)).map((c) => c.culturaNome);
+
+  if (!aberta) {
+    return (
+      <div className="flex flex-col gap-3 rounded-lg border border-mata/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-mata/75">
+          <strong className="text-mata">Você planta:</strong> {nomesMarcados.join(", ")}
+        </p>
+        <button type="button" onClick={onAbrir} className="self-start rounded-full border border-mata/20 px-4 py-2 text-sm font-semibold text-mata hover:bg-neblina">
+          Mudar
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-mata/10 bg-white p-5">
+      <p className="text-sm text-mata/70">
+        Toque nas culturas que você planta ou tem como plantar (tem muda, sabe cuidar e tem para quem vender). Assim as sugestões
+        mostram primeiro o que serve para você.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Culturas que você planta">
+        {ordenadas.map((cultura) => {
+          const marcada = marcadas.has(cultura.culturaId);
+          const foto = fotoDaCultura(cultura.culturaNome);
+          return (
+            <button
+              key={cultura.culturaId}
+              type="button"
+              aria-pressed={marcada}
+              onClick={() => onAlternar(cultura.culturaId)}
+              className={`flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-4 text-sm font-semibold transition ${
+                marcada ? "border-mata bg-mata text-white" : "border-mata/15 bg-white text-mata hover:border-mata/40"
+              }`}
+            >
+              {foto ? (
+                <img src={foto} alt="" className="h-8 w-8 rounded-full object-cover" />
+              ) : (
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${marcada ? "bg-white/20" : "bg-neblina"}`}>🌱</span>
+              )}
+              {marcada && <span aria-hidden="true">✓</span>}
+              {cultura.culturaNome}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex items-center gap-3">
+        {marcadas.size > 0 && (
+          <button type="button" onClick={onFechar} className="rounded-full bg-mata px-5 py-2.5 text-sm font-semibold text-white hover:bg-folha">
+            Pronto
+          </button>
+        )}
+        <span className="text-xs text-mata/55">{salvando ? "Salvando..." : marcadas.size > 0 ? "Salvo na sua conta." : "Nenhuma marcada ainda."}</span>
+      </div>
+    </div>
+  );
+}
+
 export function RecomendacoesPage() {
   const [parametros, setParametros] = useSearchParams();
   const [propriedades, setPropriedades] = useState<PropriedadeComTalhoes[]>([]);
@@ -138,8 +219,33 @@ export function RecomendacoesPage() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [mostrarTodas, setMostrarTodas] = useState(false);
+  const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  const [listaAberta, setListaAberta] = useState(true);
+  const [salvandoCulturas, setSalvandoCulturas] = useState(false);
 
   const talhaoSelecionado = parametros.get("talhaoId");
+
+  useEffect(() => {
+    usuarioService
+      .culturasQuePlanto()
+      .then((ids) => {
+        setMarcadas(new Set(ids));
+        setListaAberta(ids.length === 0);
+      })
+      .catch(() => undefined); // sem a lista, a tela funciona como antes (todas as culturas)
+  }, []);
+
+  function alternarCultura(culturaId: number) {
+    const nova = new Set(marcadas);
+    if (nova.has(culturaId)) nova.delete(culturaId);
+    else nova.add(culturaId);
+    setMarcadas(nova);
+    setSalvandoCulturas(true);
+    usuarioService
+      .salvarCulturasQuePlanto([...nova])
+      .catch(() => setErro("Não foi possível salvar as culturas que você planta. Tente de novo."))
+      .finally(() => setSalvandoCulturas(false));
+  }
 
   useEffect(() => {
     propriedadeService
@@ -172,8 +278,17 @@ export function RecomendacoesPage() {
   }, [talhaoSelecionado]);
 
   const totalTalhoes = propriedades.reduce((total, propriedade) => total + propriedade.talhoes.length, 0);
-  const melhores = sugestao?.sugestoes.slice(0, 3) ?? [];
-  const demais = sugestao?.sugestoes.slice(3) ?? [];
+  // Com culturas marcadas, as sugestões são entre elas (já vêm da mais para a menos indicada); as outras culturas
+  // aparecem à parte, só as bem indicadas. Sem nada marcado, a tela mostra todas, como antes.
+  const todas = sugestao?.sugestoes ?? [];
+  const filtrar = marcadas.size > 0;
+  const candidatas = filtrar ? todas.filter((s) => marcadas.has(s.culturaId)) : todas;
+  const melhores = candidatas.slice(0, 3);
+  const demais = candidatas.slice(3);
+  const nenhumaVaiBem = filtrar && melhores.length > 0 && melhores[0].nivel === "Não indicada agora";
+  const outrasQueCombinam = filtrar
+    ? todas.filter((s) => !marcadas.has(s.culturaId) && (s.nivel === "Muito indicada" || s.nivel === "Indicada")).slice(0, 3)
+    : [];
 
   return (
     <div className="grid gap-8">
@@ -274,8 +389,29 @@ export function RecomendacoesPage() {
             </section>
           )}
 
+          <section className="grid gap-3">
+            <p className="text-sm font-semibold text-mata">3. O que você planta ou consegue plantar?</p>
+            <MinhasCulturas
+              culturas={todas}
+              marcadas={marcadas}
+              aberta={listaAberta}
+              salvando={salvandoCulturas}
+              onAlternar={alternarCultura}
+              onAbrir={() => setListaAberta(true)}
+              onFechar={() => setListaAberta(false)}
+            />
+          </section>
+
           <section className="grid gap-4">
-            <p className="text-sm font-semibold text-mata">3. Melhores opções para este talhão</p>
+            <p className="text-sm font-semibold text-mata">
+              {filtrar ? "4. Das culturas que você planta, as melhores para este talhão" : "4. Melhores opções para este talhão"}
+            </p>
+            {nenhumaVaiBem && (
+              <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Nenhuma das culturas que você marcou vai bem neste talhão agora. A mais próxima é <strong>{melhores[0].culturaNome}</strong>:
+                veja abaixo os cuidados para ela dar certo{outrasQueCombinam.length > 0 ? ", ou conheça outras opções mais adiante" : ""}.
+              </p>
+            )}
             <div className="grid gap-4 lg:grid-cols-3">
               {melhores.map((item, indice) => (
                 <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={sugestao.talhaoId} destaque={indice === 0} />
@@ -289,7 +425,11 @@ export function RecomendacoesPage() {
                   onClick={() => setMostrarTodas((atual) => !atual)}
                   className="self-start text-sm font-semibold text-terra hover:underline"
                 >
-                  {mostrarTodas ? "Esconder outras opções" : `Ver outras ${demais.length} opções`}
+                  {mostrarTodas
+                    ? "Esconder"
+                    : filtrar
+                      ? `Ver as outras ${demais.length} que você planta`
+                      : `Ver outras ${demais.length} opções`}
                 </button>
                 {mostrarTodas && (
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -301,6 +441,20 @@ export function RecomendacoesPage() {
               </>
             )}
           </section>
+
+          {outrasQueCombinam.length > 0 && (
+            <section className="grid gap-4">
+              <div>
+                <p className="text-sm font-semibold text-mata">Outras que combinam com este talhão</p>
+                <p className="mt-1 text-sm text-mata/60">Você não marcou estas, mas elas vão bem aqui. Se conseguir muda e tiver para quem vender, vale conhecer.</p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {outrasQueCombinam.map((item, indice) => (
+                  <CartaoSugestao key={item.culturaId} sugestao={item} posicao={indice + 1} talhaoId={sugestao.talhaoId} destaque={false} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <p className="text-xs text-mata/55">
             Sugestões de apoio à decisão, baseadas em regras agronômicas gerais. Para doses de adubo e escolha de variedades, consulte um técnico agrícola.

@@ -42,7 +42,7 @@ const terrenos = [
 type Terreno = (typeof terrenos)[number]["valor"];
 
 /**
- * Nomes prontos para tocar: o produtor costuma chamar a área pelo que planta nela. Seguem as culturas que o sistema
+ * Nomes prontos para escolher na lista: o produtor costuma chamar a área pelo que planta nela. Seguem as culturas que o sistema
  * conhece (as mesmas das sugestões e do Manual do Incaper). Continua dando para digitar qualquer nome.
  */
 const nomesSugeridos = [
@@ -58,7 +58,11 @@ const nomesSugeridos = [
   "Pimenta-do-reino",
   "Canavial",
   "Pasto",
+  "Pomar",
+  "Adubação verde",
 ];
+
+const OUTRO_NOME = "__outro__";
 
 /** Textos do dia a dia para cada tipo de irrigação cadastrado no sistema (casados pelo nome). */
 const explicacaoIrrigacao: Array<{ chave: string; titulo: string; texto: string }> = [
@@ -180,6 +184,7 @@ export function TalhaoFormPage() {
     handleSubmit,
     reset,
     setValue,
+    setFocus,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
@@ -273,27 +278,33 @@ export function TalhaoFormPage() {
         <Secao titulo="Nome e tamanho">
           <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
             <Campo id="nome" rotulo="Nome do talhão" obrigatorio erro={errors.nome?.message}>
-              <input id="nome" className={classeCampo} placeholder="Ex.: Talhão do café" {...register("nome")} />
-              <p className="mt-2 text-xs text-mata/60">O que vai ser plantado aqui? Toque em um nome ou escreva o seu.</p>
-              {/* No celular a fileira rola para o lado; no computador as opções quebram em linhas. */}
-              <div className="-mx-1 mt-1.5 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Nomes sugeridos">
-                {nomesSugeridos.map((sugestao) => {
-                  const marcado = nomeAtual?.trim() === sugestao;
-                  return (
-                    <button
-                      key={sugestao}
-                      type="button"
-                      aria-pressed={marcado}
-                      onClick={() => setValue("nome", sugestao, { shouldValidate: true, shouldDirty: true })}
-                      className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
-                        marcado ? "border-mata bg-mata text-white" : "border-mata/20 bg-white text-mata hover:border-mata/50"
-                      }`}
-                    >
-                      {sugestao}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Lista para rolar e escolher: no celular abre a roleta/lista nativa, grande e fácil de tocar. */}
+              <select
+                aria-label="Escolher o nome na lista"
+                className={`${classeCampo} mb-2 font-semibold text-mata`}
+                value={nomesSugeridos.includes(nomeAtual?.trim() ?? "") ? nomeAtual.trim() : ""}
+                onChange={(event) => {
+                  const escolhido = event.target.value;
+                  if (escolhido === OUTRO_NOME) {
+                    setValue("nome", "", { shouldDirty: true });
+                    setFocus("nome");
+                    return;
+                  }
+                  setValue("nome", escolhido, { shouldValidate: true, shouldDirty: true });
+                }}
+              >
+                <option value="" disabled>
+                  Toque aqui e escolha o que vai ser plantado
+                </option>
+                {nomesSugeridos.map((sugestao) => (
+                  <option key={sugestao} value={sugestao}>
+                    {sugestao}
+                  </option>
+                ))}
+                <option value={OUTRO_NOME}>Outro nome (vou escrever)</option>
+              </select>
+              <input id="nome" className={classeCampo} placeholder="Ou escreva o nome aqui" {...register("nome")} />
+              <p className="mt-2 text-xs text-mata/60">Escolha na lista ou escreva do seu jeito, como "Horta de baixo".</p>
             </Campo>
             <Campo id="area" rotulo="Tamanho" opcional unidade="ha" dica="1 hectare é mais ou menos um campo de futebol." erro={errors.area?.message}>
               <input
