@@ -20,6 +20,13 @@ class OpenAiAnaliseSoloServiceTest {
             new OpenAiProperties("chave-de-teste", "gpt-4.1-mini", "http://localhost:1", "gpt-4.1"), new ObjectMapper());
 
     @Test
+    void chaveColadaComQuebraDeLinhaOuEspacoFicaLimpa() {
+        // No Render, valor colado de um bloco de notas chegou com quebra de linha e derrubou a conexão.
+        assertThat(OpenAiAnaliseSoloService.chaveLimpa(" sk-proj-abc\ndef\r\n ")).isEqualTo("sk-proj-abcdef");
+        assertThat(OpenAiAnaliseSoloService.chaveLimpa(null)).isEmpty();
+    }
+
+    @Test
     void deveExigirRespostaNoFormatoJsonSchemaEstrito() {
         JsonNode requisicao = service.montarRequisicao("file-123", List.of("data:image/jpeg;base64,/9j/"));
 

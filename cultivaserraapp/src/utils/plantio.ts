@@ -21,7 +21,12 @@ export function formatarData(data?: string | null) {
 
 export function mensagemDeErro(erro: unknown, padrao: string) {
   if (isAxiosError(erro) && typeof erro.response?.data?.mensagem === "string" && erro.response.data.mensagem) {
-    return erro.response.data.mensagem as string;
+    // A importação do laudo manda o motivo em "detalhe" (ex.: chave da OpenAI inválida); sem ele, a pessoa só via
+    // "Não foi possível importar" e não sabia o que fazer.
+    const detalhe = erro.response.data.detalhe;
+    return typeof detalhe === "string" && detalhe
+      ? `${erro.response.data.mensagem} ${detalhe}`
+      : (erro.response.data.mensagem as string);
   }
   return padrao;
 }

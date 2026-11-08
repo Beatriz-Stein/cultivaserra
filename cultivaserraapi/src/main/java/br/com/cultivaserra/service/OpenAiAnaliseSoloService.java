@@ -28,6 +28,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
 
 /** Lê o laudo (PDF ou foto) com a OpenAI e devolve os valores no formato de {@link AnaliseSoloPrompt#esquemaResposta()}. */
@@ -54,8 +55,41 @@ public class OpenAiAnaliseSoloService {
         this.restClient = RestClient.builder()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(tempoLimite)
-                .defaultHeader("Authorization", "Bearer " + properties.apiKey())
+                .defaultHeader("Authorization", "Bearer " + chaveLimpa(properties.apiKey()))
                 .build();
+    }
+
+    /**
+     * Chave colada no painel da hospedagem pode vir com espaço ou quebra de linha (aconteceu com a senha do banco no
+     * Render); com isso o cabeçalho fica inválido e toda leitura de laudo falha. Uma chave nunca tem espaços.
+     */
+    static String chaveLimpa(String chave) {
+        return chave == null ? "" : chave.replaceAll("\\s", "");
+    }
+
+    /**
+     * Antes o motivo da falha era descartado e só aparecia "Erro ao extrair dados": não dava para saber se era chave
+     * inválida, falta de crédito ou modelo indisponível. Agora o motivo vai para o log e para a mensagem.
+     */
+    private RuntimeException falhaOpenAi(Exception e) {
+        Throwable causa = e;
+        while (causa != null && !(causa instanceof RestClientResponseException)) {
+            causa = causa.getCause();
+        }
+        if (causa instanceof RestClientResponseException resposta) {
+            int status = resposta.getStatusCode().value();
+            String corpo = resposta.getResponseBodyAsString();
+            log.error("A OpenAI recusou a leitura do laudo (HTTP {}): {}", status, corpo.length() > 500 ? corpo.substring(0, 500) : corpo);
+            String motivo = switch (status) {
+                case 401 -> "A chave da OpenAI configurada no servidor é inválida ou foi revogada.";
+                case 429 -> "A conta da OpenAI está sem créditos ou passou do limite de uso.";
+                case 403, 404 -> "O modelo de IA configurado não está disponível para esta chave da OpenAI.";
+                default -> "A OpenAI não conseguiu ler o laudo (erro " + status + "). Tente de novo em instantes.";
+            };
+            return new RuntimeException(motivo, e);
+        }
+        log.error("Falha ao ler o laudo com a OpenAI", e);
+        return new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
     }
 
     public String extrairJsonDoLaudo(MultipartFile laudo) {
@@ -66,7 +100,7 @@ public class OpenAiAnaliseSoloService {
                 String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(laudo.getBytes());
                 return enviarRequisicao(montarRequisicaoComImagem(dataUrl));
             } catch (Exception e) {
-                throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
+                throw falhaOpenAi(e);
             }
         }
 
@@ -76,7 +110,7 @@ public class OpenAiAnaliseSoloService {
             fileId = enviarArquivo(laudo);
             return enviarRequisicao(montarRequisicao(fileId, paginas));
         } catch (Exception e) {
-            throw new RuntimeException("Erro ao extrair dados da análise de solo com a OpenAI.", e);
+            throw falhaOpenAi(e);
         } finally {
             if (fileId != null) apagarArquivo(fileId);
         }
