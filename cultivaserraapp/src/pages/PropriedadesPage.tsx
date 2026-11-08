@@ -215,7 +215,7 @@ export function PropriedadesPage() {
 
             {item.talhoes.length === 0 ? (
               <div className="rounded-md bg-[#f3f2ee] p-4 text-sm text-mata/70">
-                Nenhum talhão ainda. Talhão é cada área de plantio da propriedade, por exemplo "Talhão do café" ou "Horta de baixo".
+                Nenhum talhão ainda. Talhão é cada área de plantio da propriedade, por exemplo "Terreno de cima" ou "Baixada".
               </div>
             ) : (
               <ul className="grid gap-3">

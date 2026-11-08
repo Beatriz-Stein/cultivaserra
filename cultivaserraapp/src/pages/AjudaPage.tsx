@@ -23,7 +23,7 @@ const telas = [
 ];
 
 const glossario: Array<[string, string]> = [
-  ["Talhão", "Cada área de plantio dentro da propriedade, como \"Talhão do café\" ou \"Horta de baixo\"."],
+  ["Talhão", "Cada área de plantio dentro da propriedade, como \"Terreno de cima\" ou \"Baixada\"."],
   ["Hectare (ha)", "Medida de área: 10.000 m², mais ou menos um campo de futebol."],
   ["Laudo de solo", "O resultado que o laboratório entrega depois de analisar a terra coletada no talhão."],
   ["pH", "Mostra se a terra está ácida (\"azeda\"). Para a maioria das plantas, o bom fica entre 6,0 e 7,0."],

@@ -26,7 +26,7 @@ function Icone({ name }: { name: IconName }) {
 }
 
 const passos: Array<{ icone: IconName; titulo: string; texto: string }> = [
-  { icone: "propriedade", titulo: "Cadastre a propriedade", texto: "Informe o município e separe a terra em talhões, como “Talhão do café” ou “Horta de baixo”." },
+  { icone: "propriedade", titulo: "Cadastre a propriedade", texto: "Informe o município e separe a terra em talhões, como “Terreno de cima” ou “Baixada”." },
   { icone: "laudo", titulo: "Registre a análise de solo", texto: "Digite os valores do laudo ou envie o PDF do laboratório, que o sistema preenche sozinho." },
   { icone: "plantio", titulo: "Acompanhe o plantio", texto: "Anote o que plantou, as adubações e o que aconteceu até a colheita." },
 ];

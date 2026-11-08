@@ -24,7 +24,7 @@ const optionalNumber = z.preprocess((value) => {
 }, z.coerce.number({ invalid_type_error: "Use apenas números. Ex.: 2,5" }).positive("Informe um valor maior que zero.").optional());
 
 const schema = z.object({
-  nome: z.string().trim().min(2, "Dê um nome ao talhão. Ex.: Talhão do café."),
+  nome: z.string().trim().min(2, "Dê um nome ao talhão. Ex.: Terreno de cima."),
   area: optionalNumber,
   observacoes: z.string().optional(),
 });
@@ -44,23 +44,20 @@ const terrenos = [
 type Terreno = (typeof terrenos)[number]["valor"];
 
 /**
- * Nomes prontos para escolher na lista: o produtor costuma chamar a área pelo que planta nela. Seguem as culturas que o sistema
- * conhece (as mesmas das sugestões e do Manual do Incaper). Continua dando para digitar qualquer nome.
+ * Nomes prontos pelo lugar, não pela cultura: o que se planta no talhão muda com a rotação, e "Talhão do café" com
+ * plantio de milho confundia. Continua dando para digitar qualquer nome.
  */
 const nomesSugeridos = [
-  "Talhão do café",
-  "Bananal",
-  "Horta",
-  "Roça de milho",
-  "Roça de feijão",
-  "Tomate",
-  "Gengibre",
-  "Inhame",
-  "Aipim",
-  "Pimenta-do-reino",
-  "Canavial",
-  "Pasto",
-  "Pomar",
+  "Área 1",
+  "Área 2",
+  "Área 3",
+  "Terreno de cima",
+  "Terreno de baixo",
+  "Baixada",
+  "Encosta",
+  "Perto da casa",
+  "Beira do córrego",
+  "Área nova",
 ];
 
 const OUTRO_NOME = "__outro__";
@@ -295,7 +292,7 @@ export function TalhaoFormPage() {
     <div className="mx-auto max-w-3xl">
       <Migalhas itens={[{ rotulo: "Propriedades", para: "/propriedades" }, { rotulo: talhaoId ? "Editar talhão" : "Novo talhão" }]} />
       <h1 className="text-xl font-semibold text-mata md:text-2xl">{talhaoId ? "Editar talhão" : "Novo talhão"}</h1>
-      <p className="mb-5 mt-1 text-sm text-mata/60">Talhão é cada área de plantio da propriedade, como "Talhão do café" ou "Horta de baixo".</p>
+      <p className="mb-5 mt-1 text-sm text-mata/60">Talhão é cada área de plantio da propriedade, como "Terreno de cima" ou "Baixada".</p>
 
       <div className="mb-4 grid gap-2">
         {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
