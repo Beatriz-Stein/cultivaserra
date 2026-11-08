@@ -99,6 +99,8 @@ export function PlantiosPage() {
   const [plantios, setPlantios] = useState<Plantio[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  // O histórico começa recolhido para os plantios abertos ficarem em foco; um toque mostra.
+  const [mostrarFinalizados, setMostrarFinalizados] = useState(false);
 
   const carregar = useCallback(() => {
     setCarregando(true);
@@ -186,13 +188,23 @@ export function PlantiosPage() {
 
           {finalizados.length > 0 && (
             <section className="grid gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-mata">
-                  Finalizados <span className="font-normal text-mata/50">({finalizados.length})</span>
-                </h2>
-                <p className="mt-1 text-sm text-mata/60">Histórico dos plantios colhidos ou perdidos. Nada é apagado: toque para rever os registros.</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-mata">
+                    Finalizados <span className="font-normal text-mata/50">({finalizados.length})</span>
+                  </h2>
+                  <p className="mt-1 text-sm text-mata/60">Histórico dos plantios colhidos ou perdidos. Nada é apagado: toque para rever os registros.</p>
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={mostrarFinalizados}
+                  onClick={() => setMostrarFinalizados((atual) => !atual)}
+                  className="self-start rounded-full border border-mata/20 bg-white px-4 py-2 text-sm font-semibold text-mata transition hover:bg-neblina"
+                >
+                  {mostrarFinalizados ? "Esconder" : `Mostrar (${finalizados.length})`}
+                </button>
               </div>
-              <Grade plantios={finalizados} />
+              {mostrarFinalizados && <Grade plantios={finalizados} />}
             </section>
           )}
         </div>
