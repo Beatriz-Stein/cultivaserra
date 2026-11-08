@@ -15,7 +15,6 @@ const schema = z
     email: z.string().trim().email("Informe um e-mail válido."),
     senha: z.string().min(6, "A senha precisa ter pelo menos 6 caracteres."),
     confirmarSenha: z.string(),
-    perfil: z.enum(["AGRICULTOR", "AGRONOMO"]),
   })
   .refine((dados) => dados.senha === dados.confirmarSenha, {
     message: "As senhas não são iguais.",
@@ -24,10 +23,9 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
-const perfis = [
-  { valor: "AGRICULTOR" as const, titulo: "Produtor rural", texto: "Cuido da minha propriedade." },
-  { valor: "AGRONOMO" as const, titulo: "Técnico ou agrônomo", texto: "Acompanho propriedades." },
-];
+// Todo cadastro é de produtor. O perfil de técnico/agrônomo existe no sistema, mas fica para uma versão futura
+// (acompanhar propriedades de vários produtores), por isso não aparece mais para escolher.
+const PERFIL_PADRAO = "AGRICULTOR" as const;
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -35,18 +33,15 @@ export function RegisterPage() {
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { perfil: "AGRICULTOR" },
   });
-  const perfilEscolhido = watch("perfil");
 
   async function onSubmit({ confirmarSenha: _confirmar, ...values }: FormValues) {
     setErro(null);
     try {
-      await authService.registrar(values);
+      await authService.registrar({ ...values, perfil: PERFIL_PADRAO });
       navigate("/login", { state: { mensagem: "Conta criada! Entre com seu e-mail e senha." } });
     } catch (falha) {
       setErro(mensagemDeErro(falha, "Não foi possível criar a conta. Tente novamente."));
@@ -89,23 +84,6 @@ export function RegisterPage() {
               </Campo>
             </div>
 
-            <fieldset>
-              <legend className="mb-1 text-sm font-semibold">Você é</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {perfis.map((perfil) => (
-                  <label
-                    key={perfil.valor}
-                    className={`cursor-pointer rounded-md border p-3 transition ${
-                      perfilEscolhido === perfil.valor ? "border-mata bg-mata/5 ring-1 ring-mata" : "border-black/15 bg-white hover:border-black/30"
-                    }`}
-                  >
-                    <input type="radio" value={perfil.valor} className="sr-only" {...register("perfil")} />
-                    <span className="block text-sm font-semibold">{perfil.titulo}</span>
-                    <span className="block text-xs text-mata/55">{perfil.texto}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
 
             <button className="mt-1 rounded-full bg-mata px-4 py-3 font-semibold text-white transition hover:bg-folha disabled:opacity-60" disabled={isSubmitting}>
               {isSubmitting ? "Criando conta..." : "Criar conta"}

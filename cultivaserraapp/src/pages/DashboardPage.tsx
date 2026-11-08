@@ -103,13 +103,15 @@ function focoDoMomento(dashboard: Dashboard): Foco {
   return { titulo: "Tudo em dia", texto: "Nenhum talhão precisa de cuidado especial agora.", rotulo: "Ver plantios", destino: "/plantios", alerta: false };
 }
 
-function CartaoPropriedade({ propriedades, dashboard }: { propriedades: Propriedade[]; dashboard: Dashboard }) {
-  const principal = propriedades[0];
-  const foto = fotoDaPropriedade(principal?.foto);
+/** Um cartão por sítio, cada um com as próprias contas: quem tem dois sítios vê "Sitio" e "Sitio2" separados. */
+function CartaoPropriedade({ propriedade, dashboard }: { propriedade: Propriedade; dashboard: Dashboard }) {
+  const foto = fotoDaPropriedade(propriedade.foto);
+  const talhoesDoSitio = dashboard.talhoes.filter((talhao) => talhao.propriedadeId === propriedade.id);
+  const idsDosTalhoes = new Set(talhoesDoSitio.map((talhao) => talhao.talhaoId));
   const linhas = [
-    { rotulo: "Talhões", valor: dashboard.totalTalhoes },
-    { rotulo: "Plantios em andamento", valor: dashboard.totalPlantiosAtivos },
-    { rotulo: "Avisos", valor: dashboard.alertas.length },
+    { rotulo: "Talhões", valor: talhoesDoSitio.length },
+    { rotulo: "Com plantio agora", valor: talhoesDoSitio.filter((talhao) => talhao.culturaAtual).length },
+    { rotulo: "Avisos", valor: dashboard.alertas.filter((alerta) => idsDosTalhoes.has(alerta.talhaoId)).length },
   ];
   return (
     <section className={`${cartao} overflow-hidden`}>
@@ -119,49 +121,21 @@ function CartaoPropriedade({ propriedades, dashboard }: { propriedades: Propried
           <img src={foto} alt="" className="relative -mt-7 h-14 w-14 rounded-full border-2 border-white object-cover" />
         ) : (
           <span className="relative -mt-7 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-mata text-lg font-semibold text-white">
-            {principal?.nome?.charAt(0).toUpperCase() ?? "?"}
+            {propriedade.nome.charAt(0).toUpperCase()}
           </span>
         )}
-        <h2 className="mt-2 font-semibold text-mata">{principal?.nome}</h2>
+        <h2 className="mt-2 font-semibold text-mata">{propriedade.nome}</h2>
         <p className="text-xs text-mata/60">
-          {principal?.municipioNome}
-          {principal?.regiaoAgricolaNome ? ` · ${formatarRegiao(principal.regiaoAgricolaNome)}` : ""}
-          {principal?.areaTotal ? ` · ${formatoNumero.format(principal.areaTotal)} ha` : ""}
+          {propriedade.municipioNome}
+          {propriedade.regiaoAgricolaNome ? ` · ${formatarRegiao(propriedade.regiaoAgricolaNome)}` : ""}
+          {propriedade.areaTotal ? ` · ${formatoNumero.format(propriedade.areaTotal)} ha` : ""}
         </p>
-        {principal && !foto && (
-          <Link to={`/propriedades/${principal.id}/editar`} className="mt-2 inline-block text-xs font-semibold text-terra hover:underline">
+        {!foto && (
+          <Link to={`/propriedades/${propriedade.id}/editar`} className="mt-2 inline-block text-xs font-semibold text-terra hover:underline">
             Adicionar foto do sítio
           </Link>
         )}
       </div>
-      {/* Quem tem mais de um sítio vê todos aqui, um embaixo do outro (antes era só "e mais 1 propriedade"). */}
-      {propriedades.length > 1 && (
-        <ul className="border-t border-black/10 py-1" aria-label="Outros sítios">
-          {propriedades.slice(1).map((propriedade) => {
-            const fotoOutra = fotoDaPropriedade(propriedade.foto);
-            return (
-              <li key={propriedade.id}>
-                <Link to="/propriedades" className="flex items-center gap-3 px-4 py-2 hover:bg-black/5">
-                  {fotoOutra ? (
-                    <img src={fotoOutra} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-mata/10 text-sm font-semibold text-mata">
-                      {propriedade.nome.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-mata">{propriedade.nome}</span>
-                    <span className="block truncate text-xs text-mata/60">
-                      {propriedade.municipioNome}
-                      {propriedade.areaTotal ? ` · ${formatoNumero.format(propriedade.areaTotal)} ha` : ""}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
       <dl className="border-t border-black/10 py-2">
         {linhas.map((linha) => (
           <div key={linha.rotulo} className="flex items-center justify-between px-4 py-1.5 text-sm">
@@ -171,10 +145,25 @@ function CartaoPropriedade({ propriedades, dashboard }: { propriedades: Propried
         ))}
       </dl>
       <Link to="/propriedades" className="block border-t border-black/10 px-4 py-3 text-sm font-semibold text-mata/75 hover:bg-black/5">
-        Ver propriedades
+        Ver talhões deste sítio
       </Link>
     </section>
   );
+}
+
+/** Talhões agrupados pelo sítio, na mesma ordem dos cartões da esquerda. */
+function gruposDeTalhoes(propriedades: Propriedade[], talhoes: DashboardTalhao[]) {
+  const grupos = propriedades
+    .map((propriedade) => ({
+      id: propriedade.id,
+      nome: propriedade.nome,
+      talhoes: talhoes.filter((talhao) => talhao.propriedadeId === propriedade.id),
+    }))
+    .filter((grupo) => grupo.talhoes.length > 0);
+  const conhecidos = new Set(propriedades.map((propriedade) => propriedade.id));
+  const avulsos = talhoes.filter((talhao) => !conhecidos.has(talhao.propriedadeId));
+  if (avulsos.length) grupos.push({ id: -1, nome: "Outros", talhoes: avulsos });
+  return grupos;
 }
 
 function CartaoFoco({ foco }: { foco: Foco }) {
@@ -424,8 +413,10 @@ export function DashboardPage() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_360px]">
-      <aside className="lg:sticky lg:top-20">
-        <CartaoPropriedade propriedades={propriedades} dashboard={dashboard} />
+      <aside className={`grid gap-3 ${propriedades.length === 1 ? "lg:sticky lg:top-20" : ""}`}>
+        {propriedades.map((propriedade) => (
+          <CartaoPropriedade key={propriedade.id} propriedade={propriedade} dashboard={dashboard} />
+        ))}
       </aside>
 
       <div className="grid gap-3">
@@ -447,7 +438,22 @@ export function DashboardPage() {
             </Link>
           </div>
         ) : (
-          dashboard.talhoes.map((talhao) => <CartaoTalhao key={talhao.talhaoId} talhao={talhao} />)
+          gruposDeTalhoes(propriedades, dashboard.talhoes).map((grupo, indice, todos) => (
+            <section key={grupo.id} className="grid gap-3" aria-label={`Talhões do ${grupo.nome}`}>
+              {todos.length > 1 && (
+                <h3 className={`flex items-center gap-2 text-base font-semibold text-mata ${indice > 0 ? "pt-3" : ""}`}>
+                  <span className="h-2 w-2 rounded-full bg-folha" aria-hidden="true" />
+                  {grupo.nome}
+                  <span className="text-sm font-normal text-mata/50">
+                    · {grupo.talhoes.length} {grupo.talhoes.length === 1 ? "talhão" : "talhões"}
+                  </span>
+                </h3>
+              )}
+              {grupo.talhoes.map((talhao) => (
+                <CartaoTalhao key={talhao.talhaoId} talhao={talhao} />
+              ))}
+            </section>
+          ))
         )}
       </div>
 
