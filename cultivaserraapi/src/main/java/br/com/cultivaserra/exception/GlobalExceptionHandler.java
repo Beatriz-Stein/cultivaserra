@@ -8,9 +8,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -50,6 +55,30 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleNotReadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "Requisição inválida",
                 "Os dados enviados estão em um formato que o sistema não entende. Confira e tente de novo.", request.getRequestURI());
+    }
+
+    /** Envio sem o tipo de conteúdo certo (ex.: sem "Content-Type: application/json"): erro de quem enviou. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Requisição inválida",
+                "Os dados enviados estão em um formato que o sistema não entende. Confira e tente de novo.", request.getRequestURI());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethod(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Requisição inválida", "Esta ação não existe neste endereço.", request.getRequestURI());
+    }
+
+    /** Arquivo ou parâmetro obrigatório não enviado (ex.: importar laudo sem escolher o arquivo). */
+    @ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class})
+    public ResponseEntity<ApiErrorResponse> handleMissingPart(Exception ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Requisição inválida", "Falta enviar uma informação obrigatória.", request.getRequestURI());
+    }
+
+    /** Endereço inexistente: 404, e não 500. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "Recurso não encontrado", "Endereço não encontrado.", request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)

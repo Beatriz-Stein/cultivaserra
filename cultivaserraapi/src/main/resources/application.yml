@@ -19,6 +19,11 @@ spring:
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
 
+  # Mensagens de validação sempre em português, mesmo quando o navegador ou o celular está em outro idioma.
+  web:
+    locale: pt_BR
+    locale-resolver: fixed
+
   servlet:
     multipart:
       max-file-size: 15MB

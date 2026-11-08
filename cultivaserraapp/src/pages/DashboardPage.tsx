@@ -128,13 +128,40 @@ function CartaoPropriedade({ propriedades, dashboard }: { propriedades: Propried
           {principal?.regiaoAgricolaNome ? ` · ${formatarRegiao(principal.regiaoAgricolaNome)}` : ""}
           {principal?.areaTotal ? ` · ${formatoNumero.format(principal.areaTotal)} ha` : ""}
         </p>
-        {propriedades.length > 1 && <p className="mt-1 text-xs text-mata/50">e mais {propriedades.length - 1} propriedade(s)</p>}
         {principal && !foto && (
           <Link to={`/propriedades/${principal.id}/editar`} className="mt-2 inline-block text-xs font-semibold text-terra hover:underline">
             Adicionar foto do sítio
           </Link>
         )}
       </div>
+      {/* Quem tem mais de um sítio vê todos aqui, um embaixo do outro (antes era só "e mais 1 propriedade"). */}
+      {propriedades.length > 1 && (
+        <ul className="border-t border-black/10 py-1" aria-label="Outros sítios">
+          {propriedades.slice(1).map((propriedade) => {
+            const fotoOutra = fotoDaPropriedade(propriedade.foto);
+            return (
+              <li key={propriedade.id}>
+                <Link to="/propriedades" className="flex items-center gap-3 px-4 py-2 hover:bg-black/5">
+                  {fotoOutra ? (
+                    <img src={fotoOutra} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-mata/10 text-sm font-semibold text-mata">
+                      {propriedade.nome.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-mata">{propriedade.nome}</span>
+                    <span className="block truncate text-xs text-mata/60">
+                      {propriedade.municipioNome}
+                      {propriedade.areaTotal ? ` · ${formatoNumero.format(propriedade.areaTotal)} ha` : ""}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <dl className="border-t border-black/10 py-2">
         {linhas.map((linha) => (
           <div key={linha.rotulo} className="flex items-center justify-between px-4 py-1.5 text-sm">
@@ -369,7 +396,7 @@ export function DashboardPage() {
 
   if (carregando) {
     return (
-      <div className="grid gap-4 lg:grid-cols-[225px_minmax(0,1fr)_300px]" aria-busy="true" aria-label="Carregando painel">
+      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_360px]" aria-busy="true" aria-label="Carregando painel">
         <div className="h-64 animate-pulse rounded-lg bg-white" />
         <div className="grid content-start gap-3">
           <div className="h-24 animate-pulse rounded-lg bg-white" />
@@ -396,7 +423,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[225px_minmax(0,1fr)_300px]">
+    <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_360px]">
       <aside className="lg:sticky lg:top-20">
         <CartaoPropriedade propriedades={propriedades} dashboard={dashboard} />
       </aside>

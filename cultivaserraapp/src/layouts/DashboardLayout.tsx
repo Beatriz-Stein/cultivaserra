@@ -105,7 +105,7 @@ export function DashboardLayout() {
     <div className="min-h-screen bg-[#f3f2ee] font-body text-mata">
       {/* Barra superior */}
       <header className="sticky top-0 z-40 border-b border-black/10 bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
+        <div className="mx-auto flex h-14 max-w-screen-2xl items-center justify-between gap-4 px-4 md:px-6">
           <NavLink to="/dashboard" className="flex items-center gap-2" aria-label="CultivaSerra, início">
             <img src={logo} alt="" className="h-9 w-9 rounded object-contain" />
             <span className="hidden text-base font-semibold text-mata sm:block">CultivaSerra</span>
@@ -134,7 +134,7 @@ export function DashboardLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-5 md:pb-10 md:pt-6">
+      <main className="mx-auto w-full max-w-screen-2xl px-4 md:px-6 pb-24 pt-5 md:pb-10 md:pt-6">
         <Outlet />
       </main>
 

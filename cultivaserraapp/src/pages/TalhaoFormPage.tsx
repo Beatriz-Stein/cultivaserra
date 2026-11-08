@@ -5,11 +5,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Aviso, Campo, Migalhas, Secao, classeBotaoPrimario, classeBotaoSecundario, classeCampo } from "../components/Formulario";
 import { analiseSoloService } from "../services/analiseSoloService";
+import { culturaService } from "../services/culturaService";
+import { plantioService } from "../services/plantioService";
 import { talhaoOpcaoService, type OpcaoSelect } from "../services/talhaoOpcaoService";
 import { talhaoService } from "../services/talhaoService";
-import type { Talhao } from "../types/domain";
+import type { Cultura, Talhao } from "../types/domain";
 import { tiposDeLaudo } from "../utils/laudo";
-import { comVirgula, mensagemDeErro } from "../utils/plantio";
+import { comVirgula, hojeIso, mensagemDeErro } from "../utils/plantio";
 
 const optionalNumber = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) {
@@ -124,7 +126,7 @@ function Opcao({ marcada, titulo, texto, icone, onClick }: { marcada: boolean; t
 }
 
 /** Depois de cadastrar: o próximo passo é a análise de solo, de preferência enviando o laudo (PDF ou foto) para a leitura automática. */
-function Sucesso({ talhao }: { talhao: Talhao }) {
+function Sucesso({ talhao, aviso }: { talhao: Talhao; aviso?: string | null }) {
   const navigate = useNavigate();
   const entrada = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
@@ -152,9 +154,10 @@ function Sucesso({ talhao }: { talhao: Talhao }) {
       <p className="mt-1 text-sm text-mata/65">
         <strong>{talhao.nome}</strong> foi salvo. Agora registre a análise de solo: com ela o sistema mostra o que a terra precisa e o que plantar.
       </p>
-      {erro && (
-        <div className="mt-4 text-left">
-          <Aviso tipo="erro">{erro}</Aviso>
+      {(erro || aviso) && (
+        <div className="mt-4 grid gap-2 text-left">
+          {aviso && <Aviso tipo="erro">{aviso}</Aviso>}
+          {erro && <Aviso tipo="erro">{erro}</Aviso>}
         </div>
       )}
       <div className="mt-6 grid gap-2">
@@ -197,6 +200,19 @@ export function TalhaoFormPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [criado, setCriado] = useState<Talhao | null>(null);
+  // Plantio junto com o talhão (só no cadastro): o produtor não precisa registrar a mesma coisa duas vezes.
+  const [culturas, setCulturas] = useState<Cultura[]>([]);
+  const [culturaPlantadaId, setCulturaPlantadaId] = useState("");
+  const [plantadoEm, setPlantadoEm] = useState(hojeIso());
+  const [avisoPlantio, setAvisoPlantio] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (talhaoId) return;
+    culturaService
+      .listar()
+      .then((lista) => setCulturas([...lista].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))))
+      .catch(() => setCulturas([]));
+  }, [talhaoId]);
 
   useEffect(() => {
     talhaoOpcaoService
@@ -252,7 +268,20 @@ export function TalhaoFormPage() {
         setOriginal(salvo);
         setMensagem("Alterações salvas.");
       } else if (propriedadeDoTalhaoId) {
-        setCriado(await talhaoService.criar(Number(propriedadeDoTalhaoId), dados));
+        const novo = await talhaoService.criar(Number(propriedadeDoTalhaoId), dados);
+        if (culturaPlantadaId) {
+          try {
+            await plantioService.criar(novo.id, {
+              culturaId: Number(culturaPlantadaId),
+              dataInicio: plantadoEm || hojeIso(),
+              areaPlantada: values.area,
+            });
+          } catch {
+            // O talhão já foi salvo: não perde o cadastro, só avisa que o plantio precisa ser registrado à parte.
+            setAvisoPlantio("O talhão foi salvo, mas o plantio não. Registre o plantio pelo botão \"Novo plantio\".");
+          }
+        }
+        setCriado(novo);
       }
     } catch (falha) {
       setErro(mensagemDeErro(falha, "Não foi possível salvar o talhão. Confira os dados e tente novamente."));
@@ -260,7 +289,7 @@ export function TalhaoFormPage() {
   }
 
   if (criado) {
-    return <Sucesso talhao={criado} />;
+    return <Sucesso talhao={criado} aviso={avisoPlantio} />;
   }
 
   return (
@@ -294,7 +323,7 @@ export function TalhaoFormPage() {
                 }}
               >
                 <option value="" disabled>
-                  Toque aqui e escolha o que vai ser plantado
+                  Toque aqui e escolha um nome
                 </option>
                 {nomesSugeridos.map((sugestao) => (
                   <option key={sugestao} value={sugestao}>
@@ -318,6 +347,38 @@ export function TalhaoFormPage() {
             </Campo>
           </div>
         </Secao>
+
+        {!talhaoId && (
+          <Secao titulo="O que está plantado aqui agora?" descricao="Se já tem alguma coisa plantada, escolha aqui. O plantio fica registrado junto, sem precisar cadastrar de novo.">
+            <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+              <select
+                aria-label="O que está plantado aqui agora"
+                className={`${classeCampo} font-semibold text-mata`}
+                value={culturaPlantadaId}
+                onChange={(event) => setCulturaPlantadaId(event.target.value)}
+              >
+                <option value="">Nada plantado ainda</option>
+                {culturas.map((cultura) => (
+                  <option key={cultura.id} value={cultura.id}>
+                    {cultura.nome}
+                  </option>
+                ))}
+              </select>
+              {culturaPlantadaId && (
+                <label className="grid gap-1 text-sm text-mata/70">
+                  Desde quando? <span className="text-xs text-mata/50">Se não lembrar, deixe a data de hoje.</span>
+                  <input
+                    type="date"
+                    className={classeCampo}
+                    value={plantadoEm}
+                    max={hojeIso()}
+                    onChange={(event) => setPlantadoEm(event.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          </Secao>
+        )}
 
         <Secao titulo="Como é o terreno?" descricao="Ajuda o sistema a avisar sobre erosão. Escolha o que parece mais com a área.">
           <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Como é o terreno">

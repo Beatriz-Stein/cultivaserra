@@ -304,8 +304,20 @@ function TalhaoItem({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-mata">{talhao.nome}</p>
-          {talhao.culturaAtual && <span className="rounded-full bg-mata/15 px-2.5 py-0.5 text-xs font-medium text-mata">{talhao.culturaAtual}</span>}
         </div>
+        {/* O plantio em andamento precisa ficar evidente: uma etiqueta pequena com só o nome da cultura passava despercebida. */}
+        {talhao.culturaAtual ? (
+          <Link
+            to="/plantios"
+            className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-folha/15 px-3 py-1 text-sm font-semibold text-mata transition hover:bg-folha/25"
+          >
+            <span aria-hidden="true">🌱</span>
+            Plantado agora: {talhao.culturaAtual}
+            <span aria-hidden="true" className="text-mata/50">›</span>
+          </Link>
+        ) : (
+          <p className="mt-1 text-sm text-mata/55">Nada plantado no momento.</p>
+        )}
         <p className="mt-0.5 text-sm text-mata/55">{detalhes || "Sem detalhes"}</p>
         {importando && <p className="mt-1 text-xs font-medium text-folha">Lendo o laudo, aguarde...</p>}
       </div>
