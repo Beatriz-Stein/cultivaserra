@@ -120,7 +120,7 @@ class SugestaoPlantioServiceTest {
     }
 
     @Test
-    void perenesNaoEntramNaRotacaoENaoUsamRegrasSemReferencia() {
+    void bananaDepoisDeBananaAvisaMesmaFamiliaESemRegrasSemReferencia() {
         Cultura prata = cultura(8L, "Banana-prata", "Musaceae");
         Cultura nanica = cultura(9L, "Banana-nanica", "Musaceae");
         when(culturaRepository.findAll()).thenReturn(List.of(nanica));
@@ -133,7 +133,8 @@ class SugestaoPlantioServiceTest {
 
         Sugestao nanicaSugerida = sugestao(service.sugerir(1L), "Banana-nanica");
 
-        assertThat(nanicaSugerida.cuidados()).noneMatch(texto -> texto.contains("família") || texto.contains("inclinado"));
+        assertThat(nanicaSugerida.cuidados()).anyMatch(texto -> texto.contains("mesma família")).noneMatch(texto -> texto.contains("inclinado"));
+        assertThat(nanicaSugerida.nivel()).isEqualTo("Possível com cuidados");
         assertThat(nanicaSugerida.pontosPositivos()).isEmpty();
     }
 

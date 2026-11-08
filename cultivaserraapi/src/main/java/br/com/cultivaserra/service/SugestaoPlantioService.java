@@ -195,20 +195,20 @@ public class SugestaoPlantioService {
             }
         }
 
-        pontos += rotacao(cultura, perfil, contexto.ultimoPlantio(), positivos, cuidados);
+        pontos += rotacao(cultura, contexto.ultimoPlantio(), positivos, cuidados);
 
         int pontuacao = Math.max(0, Math.min(100, pontos));
         return new Sugestao(cultura.getId(), cultura.getNome(), cultura.getCicloDias(), pontuacao, nivel(pontuacao), positivos, cuidados);
     }
 
     /**
-     * Rotação com o que foi plantado antes no talhão (só para culturas anuais; nas perenes não há rotação a cada safra).
+     * Rotação com a plantação escolhida no talhão (vale também para perenes: banana depois de banana repete a família).
      * Fontes: evitar a sucessão com a mesma cultura (Chaveiro et al., 2022, Research, Society and Development 11(9),
      * p. 7); o princípio básico é escolher famílias botânicas distintas e incluir gramíneas, como o milho, na rotação
      * com hortaliças (Lourenço Jr., Lopes e Reis, 2016, Embrapa Hortaliças, Circular Técnica 152, p. 7).
      */
-    private static int rotacao(Cultura cultura, Perfil perfil, Plantio ultimo, List<String> positivos, List<String> cuidados) {
-        if (ultimo == null || perfil.perene) return 0;
+    private static int rotacao(Cultura cultura, Plantio ultimo, List<String> positivos, List<String> cuidados) {
+        if (ultimo == null) return 0;
         Cultura anterior = ultimo.getCultura();
         String familiaAnterior = normalizar(anterior.getFamiliaBotanica());
         String familiaAtual = normalizar(cultura.getFamiliaBotanica());
