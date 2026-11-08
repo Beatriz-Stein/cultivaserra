@@ -298,6 +298,8 @@ export function RecomendacoesPage() {
   const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
   const [listaAberta, setListaAberta] = useState(true);
   const [salvandoCulturas, setSalvandoCulturas] = useState(false);
+  // Talhão com mais de uma plantação: qual delas a pessoa escolheu analisar (a primeira, se nenhuma).
+  const [culturaEscolhida, setCulturaEscolhida] = useState<string | null>(null);
 
   const talhaoSelecionado = parametros.get("talhaoId");
 
@@ -345,6 +347,7 @@ export function RecomendacoesPage() {
     }
     setCarregando(true);
     setErro(null);
+    setCulturaEscolhida(null);
     sugestaoPlantioService
       .sugerir(Number(talhaoSelecionado))
       .then(setSugestao)
@@ -361,6 +364,7 @@ export function RecomendacoesPage() {
   const grupos: GrupoSugestao[] = sugestao?.porCultura?.length
     ? sugestao.porCultura
     : [{ culturaAnterior: "", emAndamento: false, sugestoes: todas }];
+  const grupoAtual = grupos.find((grupo) => grupo.culturaAnterior === culturaEscolhida) ?? grupos[0];
 
   return (
     <div className="grid gap-8">
@@ -407,7 +411,11 @@ export function RecomendacoesPage() {
                         <p className="font-semibold">{talhao.nome}</p>
                         <p className={`text-xs ${ativo ? "text-white/70" : "text-mata/55"}`}>
                           {talhao.area ? `${String(talhao.area).replace(".", ",")} ha` : "Área não informada"}
-                          {talhao.culturaAtual ? ` · com ${talhao.culturaAtual}` : ""}
+                          {talhao.plantiosAtuais && talhao.plantiosAtuais.length > 0
+                            ? ` · com ${talhao.plantiosAtuais.map((p) => p.culturaNome).join(", ")}`
+                            : talhao.culturaAtual
+                              ? ` · com ${talhao.culturaAtual}`
+                              : ""}
                         </p>
                       </button>
                     );
@@ -438,7 +446,7 @@ export function RecomendacoesPage() {
             {sugestao.culturaEmAndamento && (
               <p className="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900">
                 Este talhão está com <strong>{sugestao.culturaEmAndamento}</strong> em andamento.{" "}
-                {grupos.length > 1 ? "Abaixo, o que plantar depois de cada uma, separado." : "As sugestões abaixo são para o próximo plantio."}
+                {grupos.length > 1 ? "Escolha abaixo qual plantação quer analisar." : "As sugestões abaixo são para o próximo plantio."}
               </p>
             )}
           </section>
@@ -475,21 +483,49 @@ export function RecomendacoesPage() {
             />
           </section>
 
-          {grupos.map((grupo, indice) => (
-            <BlocoSugestoes
-              key={`${sugestao.talhaoId}-${grupo.culturaAnterior}`}
-              titulo={
-                grupos.length > 1
-                  ? `${4 + indice}. O que plantar depois de: ${grupo.culturaAnterior}`
-                  : filtrar
-                    ? "4. Das culturas que você planta, as melhores para este talhão"
-                    : "4. Melhores opções para este talhão"
-              }
-              sugestoes={grupo.sugestoes}
-              marcadas={marcadas}
-              talhaoId={sugestao.talhaoId}
-            />
-          ))}
+          {grupos.length > 1 && (
+            <section className="grid gap-3">
+              <p className="text-sm font-semibold text-mata">4. Qual plantação você quer analisar?</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Plantação para analisar">
+                {grupos.map((grupo) => {
+                  const ativo = grupo.culturaAnterior === grupoAtual.culturaAnterior;
+                  const foto = fotoDaCultura(grupo.culturaAnterior);
+                  return (
+                    <button
+                      key={grupo.culturaAnterior}
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => setCulturaEscolhida(grupo.culturaAnterior)}
+                      className={`flex items-center gap-2 rounded-full border-2 py-1.5 pl-1.5 pr-4 text-sm font-semibold transition ${
+                        ativo ? "border-mata bg-mata text-white" : "border-mata/15 bg-white text-mata hover:border-mata/40"
+                      }`}
+                    >
+                      {foto ? (
+                        <img src={foto} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      ) : (
+                        <span className={`flex h-8 w-8 items-center justify-center rounded-full ${ativo ? "bg-white/20" : "bg-neblina"}`}>🌱</span>
+                      )}
+                      {grupo.culturaAnterior}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <BlocoSugestoes
+            key={`${sugestao.talhaoId}-${grupoAtual.culturaAnterior}`}
+            titulo={
+              grupos.length > 1
+                ? `5. O que plantar depois de: ${grupoAtual.culturaAnterior}`
+                : filtrar
+                  ? "4. Das culturas que você planta, as melhores para este talhão"
+                  : "4. Melhores opções para este talhão"
+            }
+            sugestoes={grupoAtual.sugestoes}
+            marcadas={marcadas}
+            talhaoId={sugestao.talhaoId}
+          />
 
           <p className="text-xs text-mata/55">
             Sugestões de apoio à decisão, baseadas em regras agronômicas gerais. Para doses de adubo e escolha de variedades, consulte um técnico agrícola.

@@ -7,7 +7,7 @@ import { PageHeader } from "../components/PageHeader";
 import { culturaService } from "../services/culturaService";
 import { plantioService } from "../services/plantioService";
 import { propriedadeService } from "../services/propriedadeService";
-import type { Cultura, PropriedadeComTalhoes } from "../types/domain";
+import type { Cultura, PropriedadeComTalhoes, TalhaoResumo } from "../types/domain";
 import { hojeIso, mensagemDeErro, somarDias } from "../utils/plantio";
 
 const numeroOpcional = (mensagem: string) =>
@@ -59,6 +59,11 @@ const rotulo = "mb-1.5 block text-sm font-semibold text-mata";
 
 function ErroCampo({ mensagem }: { mensagem?: string }) {
   return mensagem ? <p className="mt-1 text-sm text-red-700">{mensagem}</p> : null;
+}
+
+/** Culturas plantadas agora no talhão, juntas (ex.: "Café arábica, Banana-nanica"). */
+function culturasDoTalhao(talhao: TalhaoResumo) {
+  return talhao.plantiosAtuais?.length ? talhao.plantiosAtuais.map((p) => p.culturaNome).join(", ") : talhao.culturaAtual;
 }
 
 export function PlantioFormPage() {
@@ -223,13 +228,13 @@ export function PlantioFormPage() {
                 {talhoes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.nome}
-                    {item.culturaAtual ? ` (com ${item.culturaAtual})` : ""}
+                    {culturasDoTalhao(item) ? ` (com ${culturasDoTalhao(item)})` : ""}
                   </option>
                 ))}
               </select>
               <ErroCampo mensagem={errors.talhaoId?.message} />
-              {talhaoSelecionado?.culturaAtual && !editando && (
-                <p className="mt-1 text-xs text-amber-700">Este talhão já tem {talhaoSelecionado.culturaAtual} em andamento.</p>
+              {talhaoSelecionado && culturasDoTalhao(talhaoSelecionado) && !editando && (
+                <p className="mt-1 text-xs text-amber-700">Este talhão já tem {culturasDoTalhao(talhaoSelecionado)} em andamento.</p>
               )}
             </div>
           </div>

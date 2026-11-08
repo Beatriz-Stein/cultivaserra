@@ -176,6 +176,8 @@ export interface TalhaoResumo {
   tipoIrrigacaoId?: number;
   tipoIrrigacaoNome?: string;
   culturaAtual?: string;
+  /** Todos os plantios em andamento ou planejados (ex.: café e banana juntos). */
+  plantiosAtuais?: Array<{ id: number; culturaNome: string }>;
   observacoes?: string;
 }
 

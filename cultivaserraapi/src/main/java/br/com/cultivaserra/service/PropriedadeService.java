@@ -183,6 +183,7 @@ public class PropriedadeService {
     }
 
     private TalhaoResumoResponseDTO toTalhaoResumo(Talhao talhao) {
+        List<TalhaoResumoResponseDTO.PlantioAtual> atuais = plantiosAtuais(talhao);
         return new TalhaoResumoResponseDTO(
                 talhao.getId(),
                 talhao.getNome(),
@@ -191,17 +192,18 @@ public class PropriedadeService {
                 talhao.getTipoSolo() != null ? talhao.getTipoSolo().getNome() : null,
                 talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getId() : null,
                 talhao.getTipoIrrigacao() != null ? talhao.getTipoIrrigacao().getNome() : null,
-                culturaAtual(talhao),
+                atuais.isEmpty() ? null : atuais.getFirst().culturaNome(),
+                atuais,
                 talhao.getObservacoes()
         );
     }
 
-    private String culturaAtual(Talhao talhao) {
+    /** Plantios ainda não encerrados, do mais recente para o mais antigo. */
+    private List<TalhaoResumoResponseDTO.PlantioAtual> plantiosAtuais(Talhao talhao) {
         return plantioRepository.findByTalhaoIdOrderByDataInicioDesc(talhao.getId())
                 .stream()
                 .filter(plantio -> !plantio.getStatus().isEncerrado())
-                .findFirst()
-                .map(plantio -> plantio.getCultura().getNome())
-                .orElse(null);
+                .map(plantio -> new TalhaoResumoResponseDTO.PlantioAtual(plantio.getId(), plantio.getCultura().getNome()))
+                .toList();
     }
 }

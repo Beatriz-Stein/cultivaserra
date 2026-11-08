@@ -298,6 +298,7 @@ function TalhaoItem({
 
   const itemMenu = "flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-mata transition hover:bg-mata/5";
   const detalhes = [talhao.area ? formatarArea(talhao.area) : null, talhao.tipoSoloNome, talhao.tipoIrrigacaoNome].filter(Boolean).join(" · ");
+  const plantiosAtuais = talhao.plantiosAtuais ?? [];
 
   return (
     <li className="flex flex-col gap-3 rounded-md border border-mata/10 p-4 transition hover:border-mata/20 hover:bg-[#f3f2ee] md:flex-row md:items-center md:justify-between">
@@ -306,15 +307,22 @@ function TalhaoItem({
           <p className="font-semibold text-mata">{talhao.nome}</p>
         </div>
         {/* O plantio em andamento precisa ficar evidente: uma etiqueta pequena com só o nome da cultura passava despercebida. */}
-        {talhao.culturaAtual ? (
-          <Link
-            to="/plantios"
-            className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-folha/15 px-3 py-1 text-sm font-semibold text-mata transition hover:bg-folha/25"
-          >
-            <span aria-hidden="true">🌱</span>
-            Plantado agora: {talhao.culturaAtual}
-            <span aria-hidden="true" className="text-mata/50">›</span>
-          </Link>
+        {/* Um talhão pode ter mais de uma cultura ao mesmo tempo (ex.: café e banana): uma etiqueta para cada plantio. */}
+        {plantiosAtuais.length > 0 ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-mata/60">Plantado agora:</span>
+            {plantiosAtuais.map((plantio) => (
+              <Link
+                key={plantio.id}
+                to={`/plantios/${plantio.id}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-folha/15 px-3 py-1 text-sm font-semibold text-mata transition hover:bg-folha/25"
+              >
+                <span aria-hidden="true">🌱</span>
+                {plantio.culturaNome}
+                <span aria-hidden="true" className="text-mata/50">›</span>
+              </Link>
+            ))}
+          </div>
         ) : (
           <p className="mt-1 text-sm text-mata/55">Nada plantado no momento.</p>
         )}
