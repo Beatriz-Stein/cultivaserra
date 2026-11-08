@@ -6,15 +6,6 @@ import type { Plantio } from "../types/domain";
 import { fotoDaCultura } from "../utils/culturas";
 import { estiloStatusPlantio, formatarData, situacaoDoPlantio } from "../utils/plantio";
 
-type Filtro = "ATIVOS" | "PLANEJADO" | "ENCERRADOS" | "TODOS";
-
-const filtros: Array<{ valor: Filtro; rotulo: string; aceita: (plantio: Plantio) => boolean }> = [
-  { valor: "ATIVOS", rotulo: "Em andamento", aceita: (plantio) => plantio.status === "EM_ANDAMENTO" },
-  { valor: "PLANEJADO", rotulo: "Planejados", aceita: (plantio) => plantio.status === "PLANEJADO" },
-  { valor: "ENCERRADOS", rotulo: "Encerrados", aceita: (plantio) => plantio.status === "COLHIDO" || plantio.status === "PERDIDO" },
-  { valor: "TODOS", rotulo: "Todos", aceita: () => true },
-];
-
 function CartaoPlantio({ plantio }: { plantio: Plantio }) {
   const atrasado = plantio.colheitaAtrasada;
   const foto = fotoDaCultura(plantio.culturaNome);
@@ -72,24 +63,30 @@ function CartaoPlantio({ plantio }: { plantio: Plantio }) {
   );
 }
 
+/** Encerrado = colhido ou perdido. Não some: vira histórico do talhão. */
+const encerrado = (plantio: Plantio) => plantio.status === "COLHIDO" || plantio.status === "PERDIDO";
+
+function Grade({ plantios }: { plantios: Plantio[] }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {plantios.map((plantio) => (
+        <CartaoPlantio key={plantio.id} plantio={plantio} />
+      ))}
+    </div>
+  );
+}
+
 export function PlantiosPage() {
   const [plantios, setPlantios] = useState<Plantio[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<Filtro>("ATIVOS");
 
   const carregar = useCallback(() => {
     setCarregando(true);
     setErro(null);
     plantioService
       .listar()
-      .then((dados) => {
-        setPlantios(dados);
-        // Se não há nada em andamento, abre direto na aba que tem conteúdo
-        if (!dados.some((plantio) => plantio.status === "EM_ANDAMENTO") && dados.length > 0) {
-          setFiltro("TODOS");
-        }
-      })
+      .then(setPlantios)
       .catch(() => setErro("Não foi possível carregar os plantios."))
       .finally(() => setCarregando(false));
   }, []);
@@ -98,37 +95,29 @@ export function PlantiosPage() {
     carregar();
   }, [carregar]);
 
-  const filtroAtual = filtros.find((item) => item.valor === filtro)!;
-  const visiveis = useMemo(() => plantios.filter(filtroAtual.aceita), [plantios, filtroAtual]);
+  // Abertos em cima (em andamento antes dos planejados); finalizados embaixo, do mais recente para o mais antigo.
+  const abertos = useMemo(
+    () =>
+      plantios
+        .filter((plantio) => !encerrado(plantio))
+        .sort((a, b) => Number(a.status === "PLANEJADO") - Number(b.status === "PLANEJADO")),
+    [plantios],
+  );
+  const finalizados = useMemo(
+    () =>
+      plantios
+        .filter(encerrado)
+        .sort((a, b) => (b.dataFim ?? b.dataInicio).localeCompare(a.dataFim ?? a.dataInicio)),
+    [plantios],
+  );
 
   return (
     <div>
-      <PageHeader title="Plantios" subtitle="Acompanhe cada cultura do plantio até a colheita." />
-
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar plantios">
-          {filtros.map((item) => {
-            const ativo = item.valor === filtro;
-            const quantidade = plantios.filter(item.aceita).length;
-            return (
-              <button
-                key={item.valor}
-                type="button"
-                role="tab"
-                aria-selected={ativo}
-                onClick={() => setFiltro(item.valor)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                  ativo ? "bg-mata text-white" : "bg-white text-mata/70 hover:bg-[#f3f2ee] hover:text-mata"
-                }`}
-              >
-                {item.rotulo} <span className={ativo ? "text-white/70" : "text-mata/40"}>({quantidade})</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <PageHeader title="Plantios" subtitle="Acompanhe cada cultura do plantio até a colheita." />
         <Link
           to="/plantios/novo"
-          className="rounded-full bg-mata px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-folha"
+          className="mb-6 rounded-full bg-mata px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-folha"
         >
           + Novo plantio
         </Link>
@@ -163,15 +152,30 @@ export function PlantiosPage() {
         </div>
       )}
 
-      {!carregando && !erro && plantios.length > 0 && visiveis.length === 0 && (
-        <p className="rounded-lg border border-mata/10 bg-white p-6 text-sm text-mata/65">Nenhum plantio nesta categoria.</p>
-      )}
+      {!carregando && !erro && plantios.length > 0 && (
+        <div className="grid gap-10">
+          <section className="grid gap-4">
+            <h2 className="text-lg font-semibold text-mata">
+              Abertos <span className="font-normal text-mata/50">({abertos.length})</span>
+            </h2>
+            {abertos.length > 0 ? (
+              <Grade plantios={abertos} />
+            ) : (
+              <p className="rounded-lg border border-mata/10 bg-white p-6 text-sm text-mata/65">Nenhum plantio em andamento ou planejado.</p>
+            )}
+          </section>
 
-      {!carregando && !erro && visiveis.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visiveis.map((plantio) => (
-            <CartaoPlantio key={plantio.id} plantio={plantio} />
-          ))}
+          {finalizados.length > 0 && (
+            <section className="grid gap-4">
+              <div>
+                <h2 className="text-lg font-semibold text-mata">
+                  Finalizados <span className="font-normal text-mata/50">({finalizados.length})</span>
+                </h2>
+                <p className="mt-1 text-sm text-mata/60">Histórico dos plantios colhidos ou perdidos. Nada é apagado: toque para rever os registros.</p>
+              </div>
+              <Grade plantios={finalizados} />
+            </section>
+          )}
         </div>
       )}
     </div>
