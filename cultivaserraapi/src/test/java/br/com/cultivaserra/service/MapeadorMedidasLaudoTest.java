@@ -131,6 +131,25 @@ class MapeadorMedidasLaudoTest {
     }
 
     @Test
+    void unidadeComErroDeLeituraDaFotoAindaEReconhecida() {
+        // Visto em produção: a IA leu "comolc/dm3" numa foto, e cálcio, magnésio, alumínio e H+Al ficavam em branco.
+        var resultado = MapeadorMedidasLaudo.mapear(List.of(
+                m("Cálcio", "comolc/dm3", "2.1"),
+                m("Magnésio", "cmol c/dm³", "0.7"),
+                m("Alumínio", "cmo1c/dm3", "0.3"),
+                m("H + Al", "mmolc/dm3", "42"),
+                m("Potássio", "comolc/dm3", "0.25")));
+        var v = resultado.valores();
+
+        assertThat(v.get(CALCIO)).isEqualByComparingTo("2.1");
+        assertThat(v.get(MAGNESIO)).isEqualByComparingTo("0.7");
+        assertThat(v.get(ALUMINIO)).isEqualByComparingTo("0.3");
+        assertThat(v.get(H_AL)).isEqualByComparingTo("4.2");       // mmolc ÷ 10
+        assertThat(v.get(POTASSIO)).isEqualByComparingTo("97.75"); // cmolc × 391
+        assertThat(resultado.avisos()).isEmpty();
+    }
+
+    @Test
     void aOrdemDasLinhasNaoImporta() {
         var embaralhado = new java.util.ArrayList<>(laudoComDeterminacoesEmLinhas());
         java.util.Collections.reverse(embaralhado);

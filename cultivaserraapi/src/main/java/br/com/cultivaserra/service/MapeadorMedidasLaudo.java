@@ -172,15 +172,15 @@ final class MapeadorMedidasLaudo {
     /** K e Na: mg/dm³ fica igual; cmolc (ou meq/100 cm³) multiplica pelo fator; mmolc multiplica por fator/10. */
     private static BigDecimal paraMgDm3(String nome, BigDecimal valor, String u, String unidade, BigDecimal fatorCmolc, List<String> avisos) {
         if (u.isEmpty() || u.startsWith("mg") || u.contains("ppm")) return valor;
-        if (u.startsWith("mmol")) return valor.multiply(fatorCmolc).divide(DEZ, 2, RoundingMode.HALF_UP);
-        if (u.startsWith("cmol") || u.startsWith("meq")) return valor.multiply(fatorCmolc).setScale(2, RoundingMode.HALF_UP);
+        if (ehMmolc(u)) return valor.multiply(fatorCmolc).divide(DEZ, 2, RoundingMode.HALF_UP);
+        if (ehCmolc(u)) return valor.multiply(fatorCmolc).setScale(2, RoundingMode.HALF_UP);
         return desconhecida(nome, unidade, avisos);
     }
 
     /** Ca, Mg, Al, H+Al, SB e CTC: cmolc (ou meq/100 cm³) fica igual; mmolc divide por 10. */
     private static BigDecimal paraCmolc(String nome, BigDecimal valor, String u, String unidade, List<String> avisos) {
-        if (u.isEmpty() || u.startsWith("cmol") || u.startsWith("meq")) return valor;
-        if (u.startsWith("mmol")) return valor.divide(DEZ, 2, RoundingMode.HALF_UP);
+        if (u.isEmpty() || ehCmolc(u)) return valor;
+        if (ehMmolc(u)) return valor.divide(DEZ, 2, RoundingMode.HALF_UP);
         return desconhecida(nome, unidade, avisos);
     }
 
@@ -195,6 +195,20 @@ final class MapeadorMedidasLaudo {
             return desconhecida("Matéria orgânica", unidade, avisos);
         }
         return (carbono ? emDagKg.multiply(FATOR_CARBONO_PARA_MO) : emDagKg).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * cmolc/dm³ e meq/100 cm³, aceitando como a unidade aparece escrita ou lida da foto: "cmol c", "cmolc dm-3",
+     * e erros de leitura comuns como "comolc" ou "cmo1c" (visto em produção: a IA leu "comolc/dm3" e o valor ficava em branco).
+     */
+    static boolean ehCmolc(String u) {
+        String c = u.replaceAll("[\\s._]", "");
+        return c.matches("c[o0]?m[o0][l1].*") || c.startsWith("meq");
+    }
+
+    static boolean ehMmolc(String u) {
+        String c = u.replaceAll("[\\s._]", "");
+        return c.matches("mm[o0][l1].*");
     }
 
     private static BigDecimal desconhecida(String nome, String unidade, List<String> avisos) {
